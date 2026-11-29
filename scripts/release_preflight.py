@@ -7,8 +7,12 @@ import re
 import sys
 from pathlib import Path
 
-import ods
-from check_product_version import check as check_versions
+try:
+    from . import ods
+    from .check_product_version import check as check_versions
+except ImportError:
+    import ods
+    from check_product_version import check as check_versions
 
 SHA256 = re.compile(r"^[0-9a-f]{64}$")
 STATUS = {"active", "beta", "development", "archived"}

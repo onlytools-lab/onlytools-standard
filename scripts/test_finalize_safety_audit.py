@@ -55,6 +55,42 @@ class FinalizerSafetyAuditTests(unittest.TestCase):
         self.assertEqual([], api.deleted)
         self.assertEqual([], api.published)
 
+    def test_predelete_reread_detects_release_state_drift(self):
+        class DriftApi(TrackingApi):
+            def __init__(self, release):
+                super().__init__(release)
+                self.reads = 0
+
+            def get_release(self, tag):
+                self.reads += 1
+                if self.reads == 2:
+                    self.release["draft"] = False
+                return self.release
+
+        api = DriftApi(make_release())
+        self.assertEqual(1, finalize(api, TAG))
+        self.assertEqual([], api.deleted)
+        self.assertEqual([], api.published)
+
+    def test_predelete_reread_detects_inventory_drift(self):
+        class DriftApi(TrackingApi):
+            def __init__(self, release):
+                super().__init__(release)
+                self.reads = 0
+
+            def get_release(self, tag):
+                self.reads += 1
+                if self.reads == 2:
+                    self.release["assets"] = self.release["assets"] + [
+                        {"id": 999, "name": "unexpected.zip", "size": 100}
+                    ]
+                return self.release
+
+        api = DriftApi(make_release())
+        self.assertEqual(1, finalize(api, TAG))
+        self.assertEqual([], api.deleted)
+        self.assertEqual([], api.published)
+
     def test_unknown_first_does_not_mutate(self):
         release = make_release(extra=["mystery.zip"])
         release["assets"].insert(0, release["assets"].pop())

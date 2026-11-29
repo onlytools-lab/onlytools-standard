@@ -9,6 +9,19 @@ import re
 import sys
 from pathlib import Path
 
+from jsonschema import Draft202012Validator
+
+SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schemas" / "release-evidence.schema.json"
+
+
+def schema_errors(record):
+    schema = json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
+    Draft202012Validator.check_schema(schema)
+    validator = Draft202012Validator(schema)
+    return ["schema " + ".".join(map(str, error.absolute_path)) + ": " + error.message
+            for error in sorted(validator.iter_errors(record), key=lambda e: str(list(e.absolute_path)))]
+
+
 SHA = re.compile(r"^[a-f0-9]{40}$")
 HASH = re.compile(r"^[a-f0-9]{64}$")
 VERSION = re.compile(r"^[0-9]+\.[0-9]+\.[0-9]+$")
@@ -16,7 +29,7 @@ STATES = {"PASS", "FAIL", "NOT_RUN", "WAIVED"}
 
 
 def validate(record, stage="candidate"):
-    errors = []
+    errors = schema_errors(record)
     if not isinstance(record, dict):
         return ["record must be an object"]
     if record.get("schemaVersion") != 1:

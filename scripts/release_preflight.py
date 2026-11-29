@@ -5,6 +5,7 @@ import hashlib
 import json
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 try:
@@ -62,6 +63,9 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
         if not isinstance(version_files, list) or not version_files:
             errors.append("build.versionFiles must explicitly list version sources")
         else:
+            for source in version_files:
+                if not isinstance(source, str) or not source or Path(source).is_absolute() or ".." in Path(source).parts or not (root / source).resolve().is_relative_to(root):
+                    raise ValueError("unsafe version source: " + str(source))
             previous = Path.cwd()
             try:
                 import os
@@ -120,6 +124,11 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
         download_assets = {item for item in downloads if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", item, re.I)}
         if not names or names != download_assets:
             errors.append("Notes Downloads asset set must exactly match manifest")
+        dist = root / "dist"
+        if dist.is_dir():
+            actual = {p.name for p in dist.iterdir() if p.is_file()}
+            if actual != names:
+                errors.append("dist asset set must exactly match manifest")
         # Reuse existing target-version changelog gate without changing its CLI.
         previous = Path.cwd()
         try:
@@ -129,7 +138,7 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
                 errors.append("target-version CHANGELOG gate failed")
         finally:
             os.chdir(previous)
-    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError) as exc:
+    except (OSError, ValueError, TypeError, KeyError, json.JSONDecodeError, ET.ParseError) as exc:
         errors.append(str(exc))
     return errors
 

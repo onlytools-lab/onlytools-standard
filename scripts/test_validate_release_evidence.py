@@ -59,6 +59,22 @@ class EvidenceTests(unittest.TestCase):
         record["checks"] = [{"id": "gui", "status": "WAIVED", "waiverReason": "Not applicable"}]
         self.assertTrue(any("waiver" in e for e in validate(record)))
 
+    def test_null_draft_approval_fails_closed(self):
+        record = fixture()
+        record["approvals"]["tagDraft"] = None
+        self.assertTrue(any("tagDraft approval object" in e for e in validate(record, "draft")))
+
+    def test_list_status_fails_closed(self):
+        record = fixture()
+        record["checks"][0]["status"] = ["PASS"]
+        self.assertTrue(any("invalid check status" in e for e in validate(record)))
+
+    def test_null_public_approval_fails_closed(self):
+        record = fixture()
+        record["approvals"]["tagDraft"] = {"approver": "r", "scope": "draft", "evidence": "ref"}
+        record["approvals"]["publicRelease"] = None
+        self.assertTrue(any("publicRelease approval object" in e for e in validate(record, "public")))
+
     def test_not_run_blocks_draft(self):
         record = fixture()
         record["checks"] = [{"id": "sandbox", "status": "NOT_RUN"}]

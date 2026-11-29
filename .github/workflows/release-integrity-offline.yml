@@ -1,0 +1,21 @@
+name: Release Integrity Offline Tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify_release_bytes.py'
+      - 'scripts/test_verify_release_bytes.py'
+      - 'docs/RELEASE-INTEGRITY-PERMISSIONS-P1.md'
+      - '.github/workflows/release-integrity-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integrity-offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify offline integrity fixtures
+        run: python -m unittest scripts.test_verify_release_bytes -v

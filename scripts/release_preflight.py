@@ -25,6 +25,8 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
         p = root / path
         if Path(path).is_absolute() or ".." in Path(path).parts:
             raise ValueError("unsafe path: " + str(path))
+        if not p.resolve().is_relative_to(root):
+            raise ValueError("path escapes release root: " + str(path))
         return json.loads(p.read_text(encoding="utf-8"))
     try:
         if not ods.SEMVER.fullmatch(version):
@@ -35,10 +37,23 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
         build = cfg.get("build", {})
         if cfg.get("schemaVersion") != 2:
             errors.append("schemaVersion must be 2")
+        for field in ("name", "slug", "tagline", "category", "status"):
+            if not isinstance(product.get(field), str) or not product[field].strip():
+                errors.append("missing product." + field)
+        if not re.fullmatch(r"[a-z0-9-]+", str(product.get("slug", ""))):
+            errors.append("invalid product.slug")
         if product.get("status") not in STATUS:
             errors.append("invalid product.status")
+        repository = cfg.get("repository", {})
+        for field in ("name", "url"):
+            if not isinstance(repository.get(field), str) or not repository[field].strip():
+                errors.append("missing repository." + field)
         if cfg.get("repository", {}).get("owner") != "onlytools-lab":
             errors.append("invalid repository.owner")
+        if not isinstance(release.get("assetNaming"), str) or not release["assetNaming"].strip():
+            errors.append("missing release.assetNaming")
+        if not isinstance(build.get("commands"), dict):
+            errors.append("missing build.commands")
         if release.get("tagPrefix") != "v" or release.get("requireSha256") is not True:
             errors.append("release must require v tags and SHA256")
         if "TODO" in json.dumps(cfg, ensure_ascii=False) or "待确认" in json.dumps(cfg, ensure_ascii=False):
@@ -55,7 +70,7 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
             finally:
                 os.chdir(previous)
         notes = root / notes_path
-        if Path(notes_path).is_absolute() or ".." in Path(notes_path).parts:
+        if Path(notes_path).is_absolute() or ".." in Path(notes_path).parts or not notes.resolve().is_relative_to(root):
             raise ValueError("unsafe notes path")
         body = notes.read_text(encoding="utf-8")
         if not body.startswith("# " + product.get("name", "") + " v" + version + "\n"):
@@ -88,6 +103,9 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
                 errors.append("invalid size/digest: " + name)
                 continue
             local = root / "dist" / name
+            if not local.resolve().is_relative_to((root / "dist").resolve()):
+                errors.append("asset path escapes dist: " + name)
+                continue
             if not local.is_file():
                 errors.append("missing local asset: " + name)
                 continue
@@ -99,8 +117,9 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
                 errors.append("asset bytes mismatch: " + name)
         match = re.search(r"(?ms)^## Downloads\s*(.*?)(?=^## |\Z)", body)
         downloads = set(re.findall(r"`([^`]+)`", match.group(1))) if match else set()
-        if not names or not names.issubset(downloads):
-            errors.append("Notes Downloads must list all manifest assets verbatim")
+        download_assets = {item for item in downloads if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", item, re.I)}
+        if not names or names != download_assets:
+            errors.append("Notes Downloads asset set must exactly match manifest")
         # Reuse existing target-version changelog gate without changing its CLI.
         previous = Path.cwd()
         try:

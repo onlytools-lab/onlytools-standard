@@ -1,6 +1,6 @@
 """Read-only characterization tests for the current release finalizer.
 
-These tests intentionally assert existing behavior, including known P0 gaps.
+These tests enforce the P0 preflight contract; no live API is used.
 They NEVER use network or real GitHub credentials.
 """
 import unittest
@@ -19,17 +19,14 @@ class TrackingApi(FakeApi):
 
 
 class FinalizerSafetyAuditTests(unittest.TestCase):
-    @unittest.expectedFailure
     def test_p0_unknown_after_legacy_must_not_delete(self):
-        # Desired invariant. Current implementation deletes the legacy asset
-        # before encountering the later unknown asset.
+        # The unknown asset must block every deletion, regardless of order.
         release = make_release(extra=[LEGACY[0], "mystery.zip"])
         api = TrackingApi(release)
         self.assertEqual(1, finalize(api, TAG))
         self.assertEqual([], api.deleted)
         self.assertEqual([], api.published)
 
-    @unittest.expectedFailure
     def test_p0_missing_required_asset_must_not_delete(self):
         # Missing SHA256SUMS must be rejected before legacy cleanup.
         api = TrackingApi(make_release(omit="SHA256SUMS.txt"))
@@ -37,12 +34,25 @@ class FinalizerSafetyAuditTests(unittest.TestCase):
         self.assertEqual([], api.deleted)
         self.assertEqual([], api.published)
 
-    @unittest.expectedFailure
     def test_p0_duplicate_standard_name_must_not_publish(self):
-        # Name-set comparison currently hides duplicate asset records.
+        # Duplicate standard names must never reach publish.
         duplicate = sorted(ALLOW)[0]
         api = TrackingApi(make_release(extra=[duplicate]))
         self.assertEqual(1, finalize(api, TAG))
+        self.assertEqual([], api.published)
+
+    def test_zero_size_with_legacy_must_not_delete(self):
+        api = TrackingApi(make_release(zero_size=True))
+        self.assertEqual(1, finalize(api, TAG))
+        self.assertEqual([], api.deleted)
+        self.assertEqual([], api.published)
+
+    def test_duplicate_asset_id_must_not_mutate(self):
+        release = make_release()
+        release["assets"][1]["id"] = release["assets"][0]["id"]
+        api = TrackingApi(release)
+        self.assertEqual(1, finalize(api, TAG))
+        self.assertEqual([], api.deleted)
         self.assertEqual([], api.published)
 
     def test_unknown_first_does_not_mutate(self):

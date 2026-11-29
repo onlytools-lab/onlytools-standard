@@ -36,3 +36,7 @@ Scope: `scripts/finalize_release.py` in the standard repository, currently OnlyR
 ## Current compatibility
 
 Keep `finalize(api, tag, product=PRODUCT)` callable for existing clients and preserve the OnlyRep exact filename contract. Do not broaden this OnlyRep-specific script to other products without a separate compatibility review.
+
+## Executable P0 defect demonstrations
+
+The offline audit test module contains three `@unittest.expectedFailure` tests for the desired **no mutation before full validation** contract: unknown asset after legacy asset, missing required asset, and duplicate standard asset name. These are **documented failing safety requirements**, not passing security guarantees. The unittest runner reports them as expected failures and the CI job may be green while these P0 defects remain unfixed. Once the write-capable implementation is separately authorized and corrected, remove `expectedFailure` and require all three tests to pass normally. An unexpected success will fail unittest CI and force an explicit audit update.

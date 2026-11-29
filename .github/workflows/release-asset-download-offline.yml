@@ -1,0 +1,20 @@
+name: Release Asset Downloader Offline (Read Only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/github_release_asset_readonly.py'
+      - 'scripts/test_github_release_asset_readonly.py'
+      - 'docs/RELEASE-ASSET-DOWNLOAD-P1.md'
+      - '.github/workflows/release-asset-download-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  downloader-offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m unittest scripts.test_github_release_asset_readonly -v

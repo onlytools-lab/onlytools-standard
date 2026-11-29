@@ -3,9 +3,9 @@
 安全边界（PR #1 审查要求）：
 - 只操作「本次 Tag 的 Draft Release」；已公开或非本 Tag 的一律拒绝
 - 只删除已知的 Tauri 默认命名重复安装包；未知资产报错不删
-- 最终清单核验：五个资产名称、数量、非零大小
+- 删除前先完整核验清单，删除后复核五个资产名称、数量、ID、非零大小
 - PATCH 发布后重新 GET 确认 draft=false
-任何失败非零退出，Release 保持 Draft 不公开。
+任何失败非零退出；PATCH 之后发生错误时公开状态可能不确定，必须人工核实。
 """
 import json, os, sys, urllib.request, urllib.error
 
@@ -71,33 +71,68 @@ def finalize(api: GitHubApi, tag: str, product: str = PRODUCT) -> int:
         print("::error::Release 没有任何资产（上传可能失败）——保持 Draft")
         return 1
 
-    # ③ 删重复：只删已知的 Tauri 默认名；未知资产报错不删
+    # P0: validate the complete inventory BEFORE any DELETE or PATCH.
+    # GitHub asset IDs must be unique positive integers; names must be unique.
+    legacy = legacy_tauri_assets(ver, product)
+    seen_names, seen_ids = set(), set()
+    to_delete = []
     for a in assets:
-        name = a["name"]
-        if name in allow:
-            continue
-        if name not in legacy_tauri_assets(ver, product):
-            print(f"::error::发现未知资产 {name}（不在白名单也不是已知 Tauri 默认名）——不自动删除，保持 Draft")
+        if not isinstance(a, dict):
+            print("::error::资产记录不是对象——保持 Draft")
             return 1
-        code = api.delete_asset(a["id"])
+        name, asset_id, size = a.get("name"), a.get("id"), a.get("size")
+        if not isinstance(name, str) or not name or name in seen_names:
+            print(f"::error::资产名称缺失或重复：{name}——保持 Draft")
+            return 1
+        if type(asset_id) is not int or asset_id <= 0 or asset_id in seen_ids:
+            print(f"::error::资产 ID 无效或重复：{asset_id}——保持 Draft")
+            return 1
+        if type(size) is not int or size <= 0:
+            print(f"::error::资产大小无效：{name}——保持 Draft")
+            return 1
+        if name not in allow and name not in legacy:
+            print(f"::error::发现未知资产 {name}——不自动删除，保持 Draft")
+            return 1
+        seen_names.add(name)
+        seen_ids.add(asset_id)
+        if name in legacy:
+            to_delete.append((asset_id, name))
+
+    missing = allow - seen_names
+    if missing:
+        print(f"::error::缺少必要资产：{sorted(missing)}——未执行删除，保持 Draft")
+        return 1
+
+    # Re-read immediately before mutation; abort if Draft, release ID, tag or
+    # asset inventory changed since the first validation.
+    confirm = api.get_release(tag)
+    if (not confirm.get("draft") or confirm.get("tag_name") != tag or
+            confirm.get("id") != rel.get("id") or confirm.get("assets") != assets):
+        print("::error::删除前 Release 状态或资产清单发生变化——保持 Draft")
+        return 1
+
+    for asset_id, name in to_delete:
+        code = api.delete_asset(asset_id)
         if code != 204:
-            print(f"::error::删除重复资产 {name} 失败（HTTP {code}）——保持 Draft")
+            print(f"::error::删除重复资产 {name} 失败（HTTP {code}）；可能已部分删除，需人工检查")
             return 1
         print(f"deleted legacy asset: {name}")
 
-    # ④ 最终清单核验：名称、数量、非零大小
+    # Verify final inventory, not merely a set of names.
     rel = api.get_release(tag)
     final = rel.get("assets", [])
-    names = {a["name"] for a in final}
-    missing, extra = allow - names, names - allow
-    if missing or extra:
-        print(f"::error::最终资产清单不符：缺 {sorted(missing)} 多 {sorted(extra)}——保持 Draft")
+    if not rel.get("draft") or rel.get("tag_name") != tag or rel.get("id") != confirm.get("id"):
+        print("::error::删除后 Release 状态发生变化——拒绝发布")
         return 1
-    empty = [a["name"] for a in final if a.get("size", 0) <= 0]
-    if empty:
-        print(f"::error::资产大小为零：{empty}——保持 Draft")
+    if (not isinstance(final, list) or len(final) != len(allow) or
+            {a.get("name") for a in final if isinstance(a, dict)} != allow or
+            any(not isinstance(a, dict) or type(a.get("id")) is not int or
+                a["id"] <= 0 or type(a.get("size")) is not int or a["size"] <= 0
+                for a in final) or
+            len({a["id"] for a in final}) != len(final)):
+        print("::error::最终资产清单不符（数量、名称、ID 或大小）——保持 Draft")
         return 1
-    print("最终资产清单核验通过：", ", ".join(sorted(names)))
+    print("最终资产清单核验通过：", ", ".join(sorted(allow)))
 
     # ⑤ 转正式 + 回读确认
     # 注意：PATCH 发出后的异常（如回读网络失败）不代表未公开——工作流失败时请人工核对 Release 实际状态

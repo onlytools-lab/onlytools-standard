@@ -104,6 +104,10 @@
         },
         "requireSha256": {
           "type": "boolean"
+        },
+        "assetManifest": {
+          "type": "string",
+          "description": "Optional relative path to exact release asset manifest"
         }
       }
     },
@@ -118,6 +122,15 @@
         },
         "artifactsPath": {
           "type": "string"
+        },
+        "versionFiles": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "minLength": 1
+          },
+          "description": "Explicit version sources for cross-product release preflight; optional for legacy adoption"
         }
       }
     }

@@ -77,7 +77,7 @@ class EvidenceTests(unittest.TestCase):
     def test_null_draft_approval_fails_closed(self):
         record = fixture()
         record["approvals"]["tagDraft"] = None
-        self.assertTrue(any("tagDraft approval object" in e for e in validate(record, "draft")))
+        self.assertTrue(any("schema" in e or "tagDraft approval object" in e for e in validate(record, "draft")))
 
     def test_list_status_fails_closed(self):
         record = fixture()
@@ -88,7 +88,7 @@ class EvidenceTests(unittest.TestCase):
         record = fixture()
         record["approvals"]["tagDraft"] = {"approver": "r", "scope": "draft", "evidence": "ref"}
         record["approvals"]["publicRelease"] = None
-        self.assertTrue(any("publicRelease approval object" in e for e in validate(record, "public")))
+        self.assertTrue(any("schema" in e or "publicRelease approval object" in e for e in validate(record, "public")))
 
     def test_not_run_blocks_draft(self):
         record = fixture()

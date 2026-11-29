@@ -71,7 +71,7 @@ def validate(record, stage="candidate"):
             errors.append("invalid or duplicate check id")
         else:
             ids.add(ident)
-        if status not in STATES:
+        if not isinstance(status, str) or status not in STATES:
             errors.append("invalid check status")
         if status == "WAIVED" and not all(isinstance(check.get(k), str) and check[k].strip() for k in ("waiverReason", "waiverApprover")):
             errors.append("waiver requires reason and approver")
@@ -81,14 +81,17 @@ def validate(record, stage="candidate"):
     if not isinstance(approvals, dict):
         errors.append("approvals must be object")
         approvals = {}
-    if stage in ("draft", "public"):
-        for k in ("approver", "scope", "evidence"):
-            if not isinstance(approvals.get("tagDraft", {}).get(k), str) or not approvals["tagDraft"][k].strip():
-                errors.append("missing tagDraft approval " + k)
-    if stage == "public":
-        for k in ("approver", "scope", "evidence"):
-            if not isinstance(approvals.get("publicRelease", {}).get(k), str) or not approvals["publicRelease"][k].strip():
-                errors.append("missing separate publicRelease approval " + k)
+    if stage not in ("candidate", "draft", "public"):
+        errors.append("invalid stage")
+    for key in (("tagDraft",) if stage == "draft" else ("tagDraft", "publicRelease") if stage == "public" else ()):
+        approval = approvals.get(key)
+        if not isinstance(approval, dict):
+            errors.append("missing " + key + " approval object")
+            continue
+        for field in ("approver", "scope", "evidence"):
+            value = approval.get(field)
+            if not isinstance(value, str) or not value.strip():
+                errors.append("missing " + key + " approval " + field)
     return errors
 
 

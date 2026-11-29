@@ -30,8 +30,10 @@ STATES = {"PASS", "FAIL", "NOT_RUN", "WAIVED"}
 
 def validate(record, stage="candidate"):
     errors = schema_errors(record)
-    if not isinstance(record, dict):
+    if errors:
         return errors
+    if not isinstance(record, dict):
+        return ["record must be an object"]
     if record.get("schemaVersion") != 1:
         errors.append("schemaVersion must be 1")
     version = record.get("version")

@@ -17,10 +17,10 @@ class PreflightTests(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.config = {
             "schemaVersion": 2,
-            "product": {"name": "OnlyCut", "status": "active"},
-            "repository": {"owner": "onlytools-lab", "url": REPO},
-            "release": {"tagPrefix": "v", "requireSha256": True},
-            "build": {"versionFiles": ["Version.props"]},
+            "product": {"name": "OnlyCut", "slug": "onlycut", "tagline": "Image slicing", "category": "Image Tools", "status": "active"},
+            "repository": {"owner": "onlytools-lab", "name": "onlycut", "url": REPO},
+            "release": {"tagPrefix": "v", "assetNaming": "explicit manifest", "requireSha256": True},
+            "build": {"commands": {}, "versionFiles": ["Version.props"]},
         }
         (self.root / "Version.props").write_text("<Project><PropertyGroup><Version>1.0.1</Version></PropertyGroup></Project>")
         (self.root / "dist").mkdir()
@@ -55,6 +55,14 @@ class PreflightTests(unittest.TestCase):
 
     def test_versionless_approved_msi_name_passes(self):
         self.assertEqual([], self.run_check())
+
+    def test_extra_download_rejected(self):
+        self.notes = self.notes.replace("`CutPic-Setup-x64.msi`", "`CutPic-Setup-x64.msi`\\n`Unexpected-Setup.exe`")
+        self.assertTrue(any("exactly match" in e for e in self.run_check()))
+
+    def test_missing_required_config_field_rejected(self):
+        del self.config["product"]["slug"]
+        self.assertTrue(any("product.slug" in e for e in self.run_check()))
 
     def test_wrong_hash_fails(self):
         self.manifest["assets"][0]["sha256"] = "0" * 64

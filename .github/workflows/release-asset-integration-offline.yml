@@ -1,0 +1,21 @@
+name: Release Asset Integration Offline (Read Only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify_github_release_readonly.py'
+      - 'scripts/test_verify_github_release_readonly.py'
+      - 'docs/RELEASE-ASSET-INTEGRATION-P1.md'
+      - '.github/workflows/release-asset-integration-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  integration-offline:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Read-only offline integration regression tests
+        run: python -m unittest scripts.test_verify_github_release_readonly scripts.test_verify_release_asset_streams scripts.test_github_release_asset_readonly -v

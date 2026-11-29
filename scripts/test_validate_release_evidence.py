@@ -21,6 +21,21 @@ def fixture(product="OnlyCut"):
 
 
 class EvidenceTests(unittest.TestCase):
+    def test_unknown_top_level_field_rejected_by_schema(self):
+        record = fixture()
+        record["unexpected"] = True
+        self.assertTrue(any("schema" in e for e in validate(record)))
+
+    def test_missing_schema_required_field_rejected(self):
+        record = fixture()
+        del record["artifactId"]
+        self.assertTrue(any("schema" in e for e in validate(record)))
+
+    def test_bad_asset_name_type_rejected_without_exception(self):
+        record = fixture()
+        record["assets"][0]["name"] = ["not-a-name"]
+        self.assertTrue(any("schema" in e for e in validate(record)))
+
     def test_onlycut_candidate(self):
         self.assertEqual([], validate(fixture()))
 

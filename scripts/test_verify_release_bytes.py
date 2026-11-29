@@ -41,6 +41,27 @@ class VerifyReleaseBytesTests(unittest.TestCase):
         manifest = [dict(self.manifest[0], name=r"..\\evil.exe")]
         self.assertTrue(verify_bytes(manifest, {r"..\\evil.exe": self.data}))
 
+    def test_same_size_single_byte_change_fails(self):
+        tampered = bytearray(self.data)
+        tampered[0] ^= 1
+        self.assertEqual(len(tampered), len(self.data))
+        errors = verify_bytes(self.manifest, {"OnlyRep-Setup.exe": bytes(tampered)})
+        self.assertTrue(any("sha256 mismatch" in e for e in errors))
+
+    def test_empty_manifest_fails(self):
+        self.assertTrue(verify_bytes([], {}))
+
+    def test_boolean_size_fails(self):
+        manifest = [dict(self.manifest[0], size=True)]
+        self.assertTrue(verify_bytes(manifest, {"OnlyRep-Setup.exe": self.data}))
+
+    def test_uppercase_digest_fails(self):
+        manifest = [dict(self.manifest[0], sha256=self.manifest[0]["sha256"].upper())]
+        self.assertTrue(verify_bytes(manifest, {"OnlyRep-Setup.exe": self.data}))
+
+    def test_nonbytes_payload_fails(self):
+        self.assertTrue(verify_bytes(self.manifest, {"OnlyRep-Setup.exe": bytearray(self.data)}))
+
     def test_malformed_manifest_fails(self):
         self.assertTrue(verify_bytes([{"name": "x"}], {"x": b"x"}))
 

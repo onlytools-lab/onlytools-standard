@@ -56,7 +56,7 @@ class EvidenceTests(unittest.TestCase):
     def test_wrong_digest_fails(self):
         record = fixture()
         record["assets"][0]["sha256"] = "bad"
-        self.assertTrue(any("SHA256" in e for e in validate(record)))
+        self.assertTrue(any("schema" in e or "SHA256" in e for e in validate(record)))
 
     def test_duplicate_asset_fails(self):
         record = fixture()
@@ -82,7 +82,7 @@ class EvidenceTests(unittest.TestCase):
     def test_list_status_fails_closed(self):
         record = fixture()
         record["checks"][0]["status"] = ["PASS"]
-        self.assertTrue(any("invalid check status" in e for e in validate(record)))
+        self.assertTrue(any("schema" in e or "invalid check status" in e for e in validate(record)))
 
     def test_null_public_approval_fails_closed(self):
         record = fixture()

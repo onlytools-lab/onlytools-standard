@@ -11,6 +11,7 @@ class BuildProvenanceTests(unittest.TestCase):
             "workflow_id": 321,
             "workflow_path": ".github/workflows/candidate.yml",
             "allowed_events": ["workflow_dispatch"],
+            "allowed_refs": ["refs/heads/main"],
         }
         self.manifest = {
             "repository": "onlytools-lab/onlyrep",
@@ -79,6 +80,11 @@ class BuildProvenanceTests(unittest.TestCase):
 
     def test_wrong_ref(self):
         self.run["head_branch"] = "refs/heads/untrusted"
+        self.assertTrue(self.verify())
+
+    def test_ref_not_allowlisted(self):
+        self.manifest["buildRef"] = "refs/heads/release-candidate"
+        self.run["head_branch"] = "refs/heads/release-candidate"
         self.assertTrue(self.verify())
 
     def test_artifact_id_mismatch(self):

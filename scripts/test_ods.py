@@ -103,7 +103,8 @@ class T(unittest.TestCase):
                 "setup": {
                     "extensions": ["msi", "exe"],
                     "allowedExtensionSets": [["msi"], ["exe"]],
-                    "maxCount": 1
+                    "maxCount": 1,
+                    "required": True
                 },
                 "portable": {
                     "extensions": ["zip", "7z"],

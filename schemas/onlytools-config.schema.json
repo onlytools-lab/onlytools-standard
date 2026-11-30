@@ -174,7 +174,8 @@
                   "required": [
                     "extensions",
                     "allowedExtensionSets",
-                    "maxCount"
+                    "maxCount",
+                    "required"
                   ],
                   "properties": {
                     "extensions": {
@@ -214,9 +215,6 @@
                     },
                     "required": {
                       "type": "boolean"
-                    },
-                    "requiredWhenPayloadExists": {
-                      "type": "boolean"
                     }
                   }
                 },
@@ -226,7 +224,8 @@
                   "required": [
                     "extensions",
                     "allowedExtensionSets",
-                    "maxCount"
+                    "maxCount",
+                    "required"
                   ],
                   "properties": {
                     "extensions": {
@@ -266,9 +265,6 @@
                     },
                     "required": {
                       "type": "boolean"
-                    },
-                    "requiredWhenPayloadExists": {
-                      "type": "boolean"
                     }
                   }
                 },
@@ -278,7 +274,8 @@
                   "required": [
                     "extensions",
                     "allowedExtensionSets",
-                    "maxCount"
+                    "maxCount",
+                    "required"
                   ],
                   "properties": {
                     "extensions": {
@@ -316,9 +313,6 @@
                     },
                     "required": {
                       "type": "boolean"
-                    },
-                    "requiredWhenPayloadExists": {
-                      "type": "boolean"
                     }
                   }
                 },
@@ -328,7 +322,8 @@
                   "required": [
                     "extensions",
                     "allowedExtensionSets",
-                    "maxCount"
+                    "maxCount",
+                    "requiredWhenPayloadExists"
                   ],
                   "properties": {
                     "extensions": {
@@ -364,11 +359,8 @@
                       "minimum": 1,
                       "maximum": 1
                     },
-                    "required": {
-                      "type": "boolean"
-                    },
                     "requiredWhenPayloadExists": {
-                      "type": "boolean"
+                      "const": true
                     }
                   }
                 },
@@ -378,7 +370,8 @@
                   "required": [
                     "extensions",
                     "allowedExtensionSets",
-                    "maxCount"
+                    "maxCount",
+                    "requiredWhenPayloadExists"
                   ],
                   "properties": {
                     "extensions": {
@@ -414,11 +407,8 @@
                       "minimum": 1,
                       "maximum": 1
                     },
-                    "required": {
-                      "type": "boolean"
-                    },
                     "requiredWhenPayloadExists": {
-                      "type": "boolean"
+                      "const": true
                     }
                   }
                 },
@@ -428,7 +418,8 @@
                   "required": [
                     "extensions",
                     "allowedExtensionSets",
-                    "maxCount"
+                    "maxCount",
+                    "required"
                   ],
                   "properties": {
                     "extensions": {
@@ -465,9 +456,6 @@
                       "maximum": 1
                     },
                     "required": {
-                      "type": "boolean"
-                    },
-                    "requiredWhenPayloadExists": {
                       "type": "boolean"
                     }
                   }

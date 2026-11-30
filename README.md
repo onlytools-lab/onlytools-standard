@@ -75,6 +75,8 @@ onlytools.config.json
 
 ```text
 scripts/ods.py
+schemas/onlytools-config.schema.json
+requirements-validation.txt
 .github/workflows/ods-validation.yml
 .github/workflows/release-draft.yml
 .github/workflows/release-gate.yml
@@ -96,7 +98,8 @@ CHANGELOG.md
 ### 第四步：本地执行检查
 
 ```bash
-python scripts/ods.py validate-config --config onlytools.config.json
+python -m pip install -r requirements-validation.txt
+python scripts/ods.py validate-config --config onlytools.config.json --schema schemas/onlytools-config.schema.json
 python scripts/ods.py validate-readme --readme README.md
 python scripts/ods.py validate-version --version 1.2.0        # 按 build.versionFiles 校验产品声明的版本源
 python scripts/ods.py validate-changelog --version 1.2.0      # 发布用：当前版本章节闭环
@@ -106,8 +109,7 @@ python scripts/ods.py validate-changelog --structure-only     # 日常 PR 用：
 发布说明结构校验（可选 manifest 精确核对资产清单；不从文件名推断版本）：
 
 ```bash
-python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0
-python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0 --manifest release-manifest.json
+python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0\npython scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0 --manifest release-manifest.json
 ```
 
 Draft Release 安全收尾（白名单清理 + 清单核验 + 转正式，详见 `scripts/finalize_release.py` 顶部注释）：
@@ -243,6 +245,6 @@ AI 可以协助编写代码、更新文档、运行测试、构建安装包和�
 
 ## 多技术栈版本检查（接入试点）
 
-`scripts/check_product_version.py` 与 `ods.py validate-version` 从产品的 `onlytools.config.json` 中读取 `build.versionFiles`，支持 JSON（package.json、tauri.conf.json）及 MSBuild XML（.csproj、.props）版本字段。未配置时保留 Tauri 两文件默认值以兼容旧产品；新接入产品应显式声明全部版本源。发布资产与签名工作流必须按产品实际情况适配；OnlyPing 的现有签名发布工作流保持不变。
+`schemas/onlytools-config.schema.json` 是 `onlytools.config.json` 的唯一结构契约；`scripts/ods.py validate-config` 使用 JSON Schema Draft 2020-12 校验，不再维护平行的手写字段规则。产品仓库接入时应同时复制该 Schema 和 `requirements-validation.txt`，并在 CI 安装校验依赖。`scripts/check_product_version.py` 与 `ods.py validate-version` 从配置的 `build.versionFiles` 读取版本源，支持 JSON 与 MSBuild XML；未配置时保留 Tauri 两文件默认值以兼容旧产品。发布资产与签名工作流必须按产品实际情况适配；OnlyPing 的现有签名发布工作流保持不变。
 
 示例：`python scripts/check_product_version.py --version 0.1.4-alpha.1`。

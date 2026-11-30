@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ONLYTOOLS Standard utilities; Python standard library only."""
-import argparse, datetime, hashlib, json, re, sys
+import argparse, datetime, hashlib, json, re, sys, os
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
@@ -116,11 +116,17 @@ def version_check(version, config_path="onlytools.config.json", legacy_tauri_pat
                     raise ValueError(f"{source}: expected {version}, got {actual}")
             files = [config_path, legacy_tauri_path]
         else:
-            cfg = read_json(config_path)
+            config_file = Path(config_path).resolve()
+            cfg = read_json(config_file)
             files = cfg.get("build", {}).get("versionFiles")
             if files is None:
                 files = ["package.json", "src-tauri/tauri.conf.json"]
-        check(version, files)
+            previous = Path.cwd()
+            try:
+                os.chdir(config_file.parent)
+                check(version, files)
+            finally:
+                os.chdir(previous)
     except (OSError, ValueError, TypeError) as e:
         print("ERROR:", e); return 1
     print(f"Version sources agree: {version} ({len(files)} declared source(s))")

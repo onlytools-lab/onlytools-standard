@@ -69,8 +69,8 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
         # structured config. Legacy string-only configs remain compatible but
         # must never be reported as policy-compliant.
         policy = c.get("release", {}).get("assetNamingPolicy")
-        if policy is not None and not manifest_path:
-            errors.append("adopted assetNamingPolicy requires --manifest")
+        if policy is not None:
+            errors.append("assetNamingPolicy is configured but strict filename/type/cardinality validation is not implemented by validate-release; release is blocked until the dedicated asset validator is available")
         if manifest_path:
             try:
                 manifest = read_json(manifest_path)
@@ -94,7 +94,7 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
                 errors.append(f"cannot validate release manifest: {e}")
     if errors:
         print("\n".join("ERROR: "+e for e in errors)); return 1
-    print(f"Release Notes structure OK for v{version}" + (" (asset policy enforced)" if c.get("release", {}).get("assetNamingPolicy") is not None and manifest_path else " (LEGACY_MODE; not asset-policy compliant)" if c.get("release", {}).get("assetNamingPolicy") is None else ""))
+    print(f"Release Notes structure OK for v{version}" + (" (LEGACY_MODE; not asset-policy compliant)" if c.get("release", {}).get("assetNamingPolicy") is None else ""))
     return 0
 
 def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.conf.json", *, config_path=None):

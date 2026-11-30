@@ -184,6 +184,25 @@ class T(unittest.TestCase):
         cfg_path = self.w("broken.config.json", json.dumps(cfg))
         self.assertEqual(ods.version_check("1.0.1", config_path=cfg_path), 1)
 
+    def test_adopted_asset_policy_requires_manifest(self):
+        cfg = dict(CFG)
+        cfg["release"] = {"assetNamingPolicy": {"policyVersion": 1}}
+        cfg_path = self.w("adopted.config.json", json.dumps(cfg))
+        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", cfg_path), 1)
+
+    def test_adopted_asset_policy_fails_closed_even_with_manifest(self):
+        cfg = dict(CFG)
+        cfg["release"] = {"assetNamingPolicy": {"policyVersion": 1}}
+        cfg_path = self.w("adopted-with-manifest.config.json", json.dumps(cfg))
+        manifest = {"version": "0.7.1", "assets": [
+            {"name": "OnlyRep-Setup-v0.7.1-x64.exe", "size": 10, "sha256": "a" * 64}
+        ]}
+        manifest_path = self.w("manifest.json", json.dumps(manifest))
+        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", cfg_path, manifest_path), 1)
+
+    def test_legacy_asset_config_remains_compatible(self):
+        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", str(self.d / "onlytools.config.json")), 0)
+
     def test_validate_version_cli_uses_config_driven_api(self):
         import unittest.mock
         with unittest.mock.patch.object(sys, "argv", [

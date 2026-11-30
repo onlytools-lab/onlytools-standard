@@ -1,6 +1,6 @@
 # ONLYTOOLS Release Asset Naming Policy v1.0
 
-- Status: Proposed — design review required
+- Status: Approved — v1.0 design; implementation is staged through separate reviewed changes
 - Scope: New GitHub Release assets for ONLYTOOLS Windows desktop products
 - Applies: Per product, beginning with its first new Release after explicit policy adoption
 - Approved policy decisions: mandatory versioned names; fixed `windows-x64`; grandfather existing historical assets
@@ -137,7 +137,7 @@ This avoids a breaking type change and prevents an intermediate state where Sche
 
 ### 4.2 Proposed structured configuration
 
-The following is illustrative. Exact placement and constraints must be reconciled with the current canonical Schema before implementation:
+The following is the canonical additive v1.0 configuration shape implemented by the A1 Schema change. The existing string-valued `assetNaming` remains required and unchanged; `assetNamingPolicy` is optional until a product explicitly adopts it:
 
 ```json
 {
@@ -157,26 +157,31 @@ The following is illustrative. Exact placement and constraints must be reconcile
         },
         "portable": {
           "extensions": ["zip", "7z"],
+          "allowedExtensionSets": [["zip"], ["7z"]],
           "maxCount": 1,
           "required": false
         },
         "symbols": {
           "extensions": ["zip"],
+          "allowedExtensionSets": [["zip"]],
           "maxCount": 1,
           "required": false
         },
         "checksums": {
           "extensions": ["txt"],
+          "allowedExtensionSets": [["txt"]],
           "maxCount": 1,
           "requiredWhenPayloadExists": true
         },
         "manifest": {
           "extensions": ["json"],
+          "allowedExtensionSets": [["json"]],
           "maxCount": 1,
           "requiredWhenPayloadExists": true
         },
         "build-metadata": {
           "extensions": ["json"],
+          "allowedExtensionSets": [["json"]],
           "maxCount": 1,
           "required": false
         }
@@ -196,7 +201,7 @@ The Schema SHOULD enforce:
 - `allowPrerelease` is an explicit boolean;
 - artifact types are restricted to the closed registry;
 - extensions are restricted by artifact type;
-- `allowedExtensionSets` is an array of non-empty, duplicate-free extension sets whose members are a subset of that artifact type's `extensions`;
+- every configured artifact type MUST declare `allowedExtensionSets`, an array of non-empty, duplicate-free extension sets whose members are a subset of that artifact type's `extensions`;
 - for `setup`, the default exact sets are `[["msi"], ["exe"]]`; a product that explicitly ships both formats changes this to `[["msi", "exe"]]` and sets `maxCount: 2`;
 - actual Release inventory MUST equal one explicitly allowed extension set for each artifact type; `maxCount` is only a ceiling and MUST NOT replace exact-set validation;
 - cardinality values are positive bounded integers;

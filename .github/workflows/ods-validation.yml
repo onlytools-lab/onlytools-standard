@@ -7,6 +7,10 @@ on:
       - 'README.md'
       - 'CHANGELOG.md'
       - 'onlytools.config.json'
+      - 'schemas/**'
+      - 'products/**/onlytools.config.json'
+      - 'templates/onlytools.config.template.json'
+      - 'requirements-validation.txt'
       - 'docs/**'
       - 'scripts/**'
       - '.github/workflows/**'
@@ -24,9 +28,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.x'
+      - name: Install validation dependencies
+        run: python -m pip install -r requirements-validation.txt
       - name: Validate product config
         if: ${{ hashFiles('onlytools.config.json') != '' }}
         run: python scripts/ods.py validate-config --config onlytools.config.json
+      - name: Validate all product starter configs against canonical schema
+        run: |
+          for config in products/*/onlytools.config.json; do
+            python scripts/ods.py validate-config --config "$config" --schema schemas/onlytools-config.schema.json
+          done
       - name: ODS regression tests
         run: python -m unittest discover -s scripts -p 'test_ods.py' -v
       - name: Cross-stack version checker tests

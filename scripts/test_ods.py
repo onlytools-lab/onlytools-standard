@@ -548,5 +548,36 @@ class T(unittest.TestCase):
         case[2].write_text(json.dumps(case[3]), encoding="utf-8")
         self.assertEqual(self.run_asset_case(case), 1)
 
+
+    def test_validate_assets_cli_uses_strict_validator(self):
+        import unittest.mock
+        case = self.make_asset_case()
+        config_path, assets_dir, manifest_path, _manifest, _checksums = case
+        with unittest.mock.patch.object(sys, "argv", [
+            "ods.py", "validate-assets", "--version", "1.2.3",
+            "--tag", "v1.2.3", "--manifest", str(manifest_path),
+            "--assets-dir", str(assets_dir), "--config", config_path
+        ]):
+            self.assertEqual(ods.main(), 0)
+
+    def test_validate_assets_rejects_unconfigured_control_type(self):
+        case = self.make_asset_case()
+        cfg = self.asset_policy_config()
+        del cfg["release"]["assetNamingPolicy"]["allowedTypes"]["manifest"]
+        case[0] = self.w("policy-without-manifest.json", json.dumps(cfg))
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_manifest_checksums_name_mismatch(self):
+        case = self.make_asset_case()
+        case[3]["checksums"] = "other-checksums-v1.2.3-windows-x64.txt"
+        case[2].write_text(json.dumps(case[3]), encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_crlf_checksums(self):
+        case = self.make_asset_case()
+        checksums_path = case[1] / case[4]
+        checksums_path.write_bytes(checksums_path.read_bytes().replace(b"\\n", b"\\r\\n"))
+        self.assertEqual(self.run_asset_case(case), 1)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

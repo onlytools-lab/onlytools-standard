@@ -216,7 +216,57 @@
                     "required": {
                       "type": "boolean"
                     }
-                  }
+                  },
+                  "allOf": [
+                    {
+                      "if": {
+                        "properties": {
+                          "maxCount": {
+                            "const": 2
+                          }
+                        },
+                        "required": [
+                          "maxCount"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "allowedExtensionSets": {
+                            "const": [
+                              [
+                                "msi",
+                                "exe"
+                              ]
+                            ]
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "if": {
+                        "properties": {
+                          "allowedExtensionSets": {
+                            "const": [
+                              [
+                                "msi",
+                                "exe"
+                              ]
+                            ]
+                          }
+                        },
+                        "required": [
+                          "allowedExtensionSets"
+                        ]
+                      },
+                      "then": {
+                        "properties": {
+                          "maxCount": {
+                            "const": 2
+                          }
+                        }
+                      }
+                    }
+                  ]
                 },
                 "portable": {
                   "type": "object",

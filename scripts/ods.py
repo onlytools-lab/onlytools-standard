@@ -89,7 +89,7 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
         if not listed: errors.append("Downloads section lists no assets")
         # Versioned filenames must match the target release; unversioned legacy names remain valid.
         for asset_name in listed:
-            embedded_versions = re.findall(r"v(\\d+\\.\\d+\\.\\d+)", asset_name)
+            embedded_versions = re.findall(r"v(\d+\.\d+\.\d+)", asset_name)
             if any(embedded != version for embedded in embedded_versions):
                 errors.append("asset name '{}' embeds a different version than v{}".format(asset_name, version))
         # A product opts into strict asset-policy enforcement only through its

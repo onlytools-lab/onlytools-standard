@@ -580,5 +580,56 @@ class T(unittest.TestCase):
         checksums_path.write_bytes(checksums_path.read_bytes().replace(b"\n", b"\r\n"))
         self.assertEqual(self.run_asset_case(case), 1)
 
+    def make_strict_release_notes(self, case, omit_checksums=False):
+        config_path, assets_dir, manifest_path, _manifest, checksums_name = case
+        manifest_name = manifest_path.name
+        payload_name = next(
+            item.name for item in assets_dir.iterdir()
+            if item.name not in (manifest_name, checksums_name)
+        )
+        downloads = [payload_name, manifest_name]
+        if not omit_checksums:
+            downloads.append(checksums_name)
+        notes = (
+            "# OnlyRep v1.2.3\n\n## Highlights\nVerified fixture\n\n"
+            "## Compatibility\nWindows x64\n\n## Downloads\n"
+            + "".join(f"\x60{name}\x60\n" for name in downloads)
+            + "\n## Verification\nAll local checks passed\n"
+        )
+        notes_path = self.w("strict-release-notes.md", notes)
+        return config_path, assets_dir, manifest_path, notes_path
+
+    def test_validate_release_integrates_strict_asset_validator(self):
+        case = self.make_asset_case()
+        config_path, assets_dir, manifest_path, notes_path = self.make_strict_release_notes(case)
+        self.assertEqual(
+            ods.release(
+                notes_path, "1.2.3", config_path, str(manifest_path),
+                "v1.2.3", str(assets_dir)
+            ),
+            0
+        )
+
+    def test_validate_release_rejects_incomplete_download_inventory_for_adopted_policy(self):
+        case = self.make_asset_case()
+        config_path, assets_dir, manifest_path, notes_path = self.make_strict_release_notes(
+            case, omit_checksums=True
+        )
+        self.assertEqual(
+            ods.release(
+                notes_path, "1.2.3", config_path, str(manifest_path),
+                "v1.2.3", str(assets_dir)
+            ),
+            1
+        )
+
+    def test_validate_release_requires_tag_and_assets_directory_for_adopted_policy(self):
+        case = self.make_asset_case()
+        config_path, assets_dir, manifest_path, notes_path = self.make_strict_release_notes(case)
+        self.assertEqual(
+            ods.release(notes_path, "1.2.3", config_path, str(manifest_path)),
+            1
+        )
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

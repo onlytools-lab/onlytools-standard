@@ -66,10 +66,13 @@ def readme(path):
     print("README structure OK; factual accuracy still requires review.")
     return 0
 
-def release(notes,version,config_path="onlytools.config.json",manifest_path=None):
+def release(notes,version,config_path="onlytools.config.json",manifest_path=None,tag=None,assets_dir=None):
     errors=[]
-    if not SEMVER.fullmatch(version): errors.append("invalid SemVer version")
-    c=read_json(config_path); product=c.get("product",{}).get("name","")
+    c=read_json(config_path)
+    product=c.get("product",{}).get("name","")
+    policy=c.get("release",{}).get("assetNamingPolicy")
+    version_valid = ASSET_SEMVER_RE.fullmatch(version) if policy is not None else SEMVER.fullmatch(version)
+    if not version_valid: errors.append("invalid SemVer version")
     p=Path(notes)
     if not p.exists(): errors.append("Release Notes file missing")
     else:
@@ -78,50 +81,58 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
             if h not in body: errors.append("missing heading "+h)
         if PH.findall(body): errors.append("unresolved template placeholders")
         if "TODO" in body or "待补充" in body: errors.append("TODO remains")
-        # 标题必须精确为「# 产品名 vX.Y.Z」（防旧文件改名复用）
         first = body.split("\n",1)[0].strip()
         expected = f"# {product} v{version}"
         if first != expected: errors.append(f"title must be '{expected}' (actual: '{first}')")
-        # Asset identity is declared by the release manifest, never inferred from filenames.
         m = re.search(r"(?ms)^## Downloads\s*(.*?)(?=^## |\Z)", body)
         listed = set(re.findall(r"\x60([^\x60]+)\x60", m.group(1))) if m else set()
         listed = {name for name in listed if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", name, re.I)}
         if not listed: errors.append("Downloads section lists no assets")
-        # Versioned filenames must match the target release; unversioned legacy names remain valid.
-        for asset_name in listed:
-            embedded_versions = re.findall(r"v(\d+\.\d+\.\d+)", asset_name)
-            if any(embedded != version for embedded in embedded_versions):
-                errors.append("asset name '{}' embeds a different version than v{}".format(asset_name, version))
-        # A product opts into strict asset-policy enforcement only through its
-        # structured config. Legacy string-only configs remain compatible but
-        # must never be reported as policy-compliant.
-        policy = c.get("release", {}).get("assetNamingPolicy")
+
         if policy is not None:
-            errors.append("assetNamingPolicy is adopted; validate-release cannot inspect the local asset directory or bytes. Run validate-assets before release; A3 will wire the strict validator into the formal release gate")
-        if manifest_path:
-            try:
-                manifest = read_json(manifest_path)
-                if manifest.get("version") != version: errors.append("manifest version mismatch")
-                entries = manifest.get("assets")
-                if not isinstance(entries, list) or not entries: errors.append("manifest assets must be nonempty")
+            if not tag or not assets_dir or not manifest_path:
+                errors.append("adopted assetNamingPolicy requires --tag, --assets-dir, and --manifest")
+            else:
+                if validate_assets(version,tag,manifest_path,assets_dir,config_path) != 0:
+                    errors.append("strict Release asset-set validation failed")
                 else:
-                    names = [item.get("name") for item in entries if isinstance(item, dict)]
-                    if len(names) != len(entries) or any(not isinstance(n, str) or not n or Path(n).name != n for n in names):
-                        errors.append("manifest contains invalid asset names")
-                    elif len(set(names)) != len(names):
-                        errors.append("manifest contains duplicate asset names")
-                    elif set(names) != listed:
-                        errors.append("Downloads asset set does not exactly match manifest")
-                    for item in entries:
-                        if not isinstance(item, dict): continue
-                        if type(item.get("size")) is not int or item["size"] <= 0: errors.append(f"invalid asset size: {item.get('name')}")
-                        digest = item.get("sha256")
-                        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest): errors.append(f"invalid asset SHA-256: {item.get('name')}")
-            except (OSError, ValueError, TypeError) as e:
-                errors.append(f"cannot validate release manifest: {e}")
+                    actual = {
+                        item.name for item in Path(assets_dir).iterdir()
+                        if item.is_file() and not item.is_symlink()
+                    }
+                    if listed != actual:
+                        errors.append("Release Notes Downloads asset set does not exactly match validated asset directory")
+        else:
+            # Legacy mode remains compatible but is never described as policy-compliant.
+            for asset_name in listed:
+                embedded_versions = re.findall(r"v(\d+\.\d+\.\d+)", asset_name)
+                if any(embedded != version for embedded in embedded_versions):
+                    errors.append("asset name '{}' embeds a different version than v{}".format(asset_name, version))
+            if manifest_path:
+                try:
+                    manifest = read_json(manifest_path)
+                    if manifest.get("version") != version: errors.append("manifest version mismatch")
+                    entries = manifest.get("assets")
+                    if not isinstance(entries, list) or not entries: errors.append("manifest assets must be nonempty")
+                    else:
+                        names = [item.get("name") for item in entries if isinstance(item, dict)]
+                        if len(names) != len(entries) or any(not isinstance(n, str) or not n or Path(n).name != n for n in names):
+                            errors.append("manifest contains invalid asset names")
+                        elif len(set(names)) != len(names):
+                            errors.append("manifest contains duplicate asset names")
+                        elif set(names) != listed:
+                            errors.append("Downloads asset set does not exactly match manifest")
+                        for item in entries:
+                            if not isinstance(item, dict): continue
+                            if type(item.get("size")) is not int or item["size"] <= 0: errors.append(f"invalid asset size: {item.get('name')}")
+                            digest = item.get("sha256")
+                            if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest): errors.append(f"invalid asset SHA-256: {item.get('name')}")
+                except (OSError, ValueError, TypeError) as e:
+                    errors.append(f"cannot validate release manifest: {e}")
     if errors:
         print("\n".join("ERROR: "+e for e in errors)); return 1
-    print(f"Release Notes structure OK for v{version}" + (" (LEGACY_MODE; not asset-policy compliant)" if c.get("release", {}).get("assetNamingPolicy") is None else ""))
+    mode = "STRICT_ASSET_POLICY" if policy is not None else "LEGACY_MODE; not asset-policy compliant"
+    print(f"Release Notes and asset gate OK for v{version} ({mode})")
     return 0
 
 
@@ -517,7 +528,7 @@ def main():
     p=argparse.ArgumentParser(prog="ods"); s=p.add_subparsers(dest="cmd",required=True)
     x=s.add_parser("validate-config"); x.add_argument("--config",required=True); x.add_argument("--schema",default=None)
     x=s.add_parser("validate-readme"); x.add_argument("--readme",default="README.md")
-    x=s.add_parser("validate-release"); x.add_argument("--notes",required=True); x.add_argument("--version",required=True); x.add_argument("--manifest",default=None); x.add_argument("--config",default="onlytools.config.json")
+    x=s.add_parser("validate-release"); x.add_argument("--notes",required=True); x.add_argument("--version",required=True); x.add_argument("--manifest",default=None); x.add_argument("--tag",default=None); x.add_argument("--assets-dir",default=None); x.add_argument("--config",default="onlytools.config.json")
     x=s.add_parser("validate-assets"); x.add_argument("--version",required=True); x.add_argument("--tag",required=True); x.add_argument("--manifest",required=True); x.add_argument("--assets-dir",required=True); x.add_argument("--config",default="onlytools.config.json")
     x=s.add_parser("validate-version"); x.add_argument("--version",required=True); x.add_argument("--config",default="onlytools.config.json")
     x=s.add_parser("validate-changelog"); x.add_argument("--changelog",default="CHANGELOG.md"); x.add_argument("--version",default=""); x.add_argument("--structure-only",action="store_true")
@@ -527,7 +538,7 @@ def main():
     try:
         if a.cmd=="validate-config": return config(a.config,a.schema)
         if a.cmd=="validate-readme": return readme(a.readme)
-        if a.cmd=="validate-release": return release(a.notes,a.version,a.config,a.manifest)
+        if a.cmd=="validate-release": return release(a.notes,a.version,a.config,a.manifest,a.tag,a.assets_dir)
         if a.cmd=="validate-assets": return validate_assets(a.version,a.tag,a.manifest,a.assets_dir,a.config)
         if a.cmd=="validate-version": return version_check(a.version, config_path=a.config)
         if a.cmd=="validate-changelog": return changelog_check(a.changelog,a.version,structure_only=a.structure_only)

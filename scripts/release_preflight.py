@@ -30,12 +30,13 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
             raise ValueError("path escapes release root: " + str(path))
         return json.loads(p.read_text(encoding="utf-8"))
     try:
-        if not ods.SEMVER.fullmatch(version):
-            errors.append("invalid target version")
         cfg = load(config_path)
         product = cfg.get("product", {})
         release = cfg.get("release", {})
         build = cfg.get("build", {})
+        version_pattern = ods.ASSET_SEMVER_RE if release.get("assetNamingPolicy") is not None else ods.SEMVER
+        if not version_pattern.fullmatch(version):
+            errors.append("invalid target version")
         if cfg.get("schemaVersion") != 2:
             errors.append("schemaVersion must be 2")
         for field in ("name", "slug", "tagline", "category", "status"):
@@ -85,50 +86,68 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
         if "TODO" in body or "待补充" in body or ods.PH.search(body):
             errors.append("Notes contain placeholders")
         manifest = load(manifest_path)
-        if manifest.get("version") != version:
-            errors.append("manifest version mismatch")
-        assets = manifest.get("assets")
-        if not isinstance(assets, list) or not assets:
-            errors.append("manifest assets must be nonempty")
-            assets = []
-        names = set()
-        for asset in assets:
-            if not isinstance(asset, dict):
-                errors.append("invalid asset entry")
-                continue
-            name = asset.get("name", "")
-            if (not isinstance(name, str) or not name or name in names or
-                    Path(name).name != name or name in (".", "..")):
-                errors.append("invalid/duplicate asset name")
-                continue
-            names.add(name)
-            size, digest = asset.get("size"), asset.get("sha256")
-            if type(size) is not int or size <= 0 or not isinstance(digest, str) or not SHA256.fullmatch(digest):
-                errors.append("invalid size/digest: " + name)
-                continue
-            local = root / "dist" / name
-            if not local.resolve().is_relative_to((root / "dist").resolve()):
-                errors.append("asset path escapes dist: " + name)
-                continue
-            if not local.is_file():
-                errors.append("missing local asset: " + name)
-                continue
-            data_hash = hashlib.sha256()
-            with local.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    data_hash.update(chunk)
-            if local.stat().st_size != size or data_hash.hexdigest() != digest:
-                errors.append("asset bytes mismatch: " + name)
         match = re.search(r"(?ms)^## Downloads\s*(.*?)(?=^## |\Z)", body)
-        downloads = set(re.findall(r"`([^`]+)`", match.group(1))) if match else set()
+        downloads = set(re.findall(r"\x60([^\x60]+)\x60", match.group(1))) if match else set()
         download_assets = {item for item in downloads if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", item, re.I)}
-        if not names or names != download_assets:
-            errors.append("Notes Downloads asset set must exactly match manifest")
         dist = root / "dist"
-        if dist.is_dir():
-            actual = {p.name for p in dist.iterdir() if p.is_file()}
-            if actual != names:
-                errors.append("dist asset set must exactly match manifest")
+        if release.get("assetNamingPolicy") is not None:
+            if ods.config(str(root / config_path)) != 0:
+                errors.append("product config failed canonical JSON Schema validation")
+            manifest_file = root / manifest_path
+            if not dist.is_dir():
+                errors.append("dist directory missing for adopted asset policy")
+            elif manifest_file.resolve().parent != dist.resolve():
+                errors.append("adopted-policy Manifest must be located directly inside dist")
+            elif ods.validate_assets(
+                version, "v" + version, str(manifest_file), str(dist), str(root / config_path)
+            ) != 0:
+                errors.append("strict Release asset-set validation failed")
+            if dist.is_dir():
+                actual = {p.name for p in dist.iterdir() if p.is_file() and not p.is_symlink()}
+                if not actual or actual != download_assets:
+                    errors.append("Notes Downloads asset set must exactly match validated dist inventory")
+        else:
+            # Historical/legacy products retain their pre-adoption manifest contract.
+            if manifest.get("version") != version:
+                errors.append("manifest version mismatch")
+            assets = manifest.get("assets")
+            if not isinstance(assets, list) or not assets:
+                errors.append("manifest assets must be nonempty")
+                assets = []
+            names = set()
+            for asset in assets:
+                if not isinstance(asset, dict):
+                    errors.append("invalid asset entry")
+                    continue
+                name = asset.get("name", "")
+                if (not isinstance(name, str) or not name or name in names or
+                        Path(name).name != name or name in (".", "..")):
+                    errors.append("invalid/duplicate asset name")
+                    continue
+                names.add(name)
+                size, digest = asset.get("size"), asset.get("sha256")
+                if type(size) is not int or size <= 0 or not isinstance(digest, str) or not SHA256.fullmatch(digest):
+                    errors.append("invalid size/digest: " + name)
+                    continue
+                local = root / "dist" / name
+                if not local.resolve().is_relative_to((root / "dist").resolve()):
+                    errors.append("asset path escapes dist: " + name)
+                    continue
+                if not local.is_file():
+                    errors.append("missing local asset: " + name)
+                    continue
+                data_hash = hashlib.sha256()
+                with local.open("rb") as stream:
+                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                        data_hash.update(chunk)
+                if local.stat().st_size != size or data_hash.hexdigest() != digest:
+                    errors.append("asset bytes mismatch: " + name)
+            if not names or names != download_assets:
+                errors.append("Notes Downloads asset set must exactly match manifest")
+            if dist.is_dir():
+                actual = {p.name for p in dist.iterdir() if p.is_file()}
+                if actual != names:
+                    errors.append("dist asset set must exactly match manifest")
         # Reuse existing target-version changelog gate without changing its CLI.
         previous = Path.cwd()
         try:

@@ -15,3 +15,8 @@ This is **metadata consistency validation, not cryptographic provenance verifica
 Before production use, add a separate attestation verification step (for example, GitHub artifact attestations verified against the expected repository, workflow identity and source ref), and validate the exact workflow file at the pinned source commit. Only then may the verified manifest be passed into the existing byte-level Release verifier.
 
 No live API calls, credentials, downloads, write permissions, finalizer integration, Tag or Release operations occur in this PR.
+
+
+## GitHub REST field normalization
+
+GitHub Actions workflow-run `head_branch` is a branch name (for example `main`), not a fully qualified ref. The verifier expects the adapter to preserve that API value and the manifest/policy to use `refs/heads/main`; it compares them as a pair. This gate intentionally allows branch refs only, not tag refs. The adapter must normalize repository full names and artifact workflow-run metadata from the API response without accepting these values from the candidate manifest.

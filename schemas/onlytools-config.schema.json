@@ -1,6 +1,8 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/onlytools-lab/onlytools-standard/blob/main/schemas/onlytools-config.schema.json",
   "title": "ONLYTOOLS Product Configuration",
+  "description": "Canonical structure contract for product-level onlytools.config.json files. TODO values are allowed in starter configurations and must be resolved before release.",
   "type": "object",
   "required": [
     "schemaVersion",
@@ -29,41 +31,49 @@
         },
         "slug": {
           "type": "string",
-          "pattern": "^[a-z0-9-]+$"
+          "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$"
         },
         "legacyNames": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "tagline": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "description": {
           "type": "string"
         },
         "category": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "status": {
           "enum": [
             "active",
+            "stable",
             "beta",
+            "alpha",
             "development",
-            "archived"
+            "archived",
+            "TODO"
           ]
         },
         "platforms": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         },
         "architectures": {
           "type": "array",
           "items": {
-            "type": "string"
+            "type": "string",
+            "minLength": 1
           }
         }
       }
@@ -80,9 +90,14 @@
           "const": "onlytools-lab"
         },
         "name": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "url": {
+          "type": "string",
+          "format": "uri"
+        },
+        "releasesApi": {
           "type": "string",
           "format": "uri"
         }
@@ -99,15 +114,27 @@
         "tagPrefix": {
           "const": "v"
         },
+        "titleFormat": {
+          "type": "string",
+          "minLength": 1
+        },
         "assetNaming": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "requireSha256": {
           "type": "boolean"
         },
         "assetManifest": {
           "type": "string",
-          "description": "Optional relative path to exact release asset manifest"
+          "minLength": 1
+        },
+        "mirrorDownloads": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "format": "uri"
+          }
         }
       }
     },
@@ -118,10 +145,14 @@
       ],
       "properties": {
         "commands": {
-          "type": "object"
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
         },
         "artifactsPath": {
-          "type": "string"
+          "type": "string",
+          "minLength": 1
         },
         "versionFiles": {
           "type": "array",
@@ -129,8 +160,50 @@
           "items": {
             "type": "string",
             "minLength": 1
-          },
-          "description": "Explicit version sources for cross-product release preflight; optional for legacy adoption"
+          }
+        }
+      }
+    },
+    "documentation": {
+      "type": "object",
+      "properties": {
+        "language": {
+          "type": "string"
+        },
+        "readme": {
+          "type": "string"
+        },
+        "changelog": {
+          "type": "string"
+        }
+      }
+    },
+    "verification": {
+      "type": "object",
+      "properties": {
+        "windowsVersions": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "architectures": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "runtimeDependencies": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "adminPrivilegesRequired": {
+          "type": "string"
+        },
+        "dataStorageAndNetworkBehavior": {
+          "type": "string"
         }
       }
     }

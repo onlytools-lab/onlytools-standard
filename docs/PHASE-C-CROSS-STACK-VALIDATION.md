@@ -2,6 +2,8 @@
 
 Status: repository/source inspection only. No product repository has been modified or built as part of this baseline.
 
+This governance baseline changes only the ONLYTOOLS Standard repository; it does not authorize or perform product-repository integration, tagging, publishing, signing, or deployment.
+
 ## Purpose
 
 Validate that ONLYTOOLS Standard can guide and govern two materially different Windows desktop stacks without imposing one stack's conventions on the other:

@@ -30,12 +30,13 @@ def inspect(config_path, notes_path, manifest_path, version, root=Path(".")):
             raise ValueError("path escapes release root: " + str(path))
         return json.loads(p.read_text(encoding="utf-8"))
     try:
-        if not ods.SEMVER.fullmatch(version):
-            errors.append("invalid target version")
         cfg = load(config_path)
         product = cfg.get("product", {})
         release = cfg.get("release", {})
         build = cfg.get("build", {})
+        version_pattern = ods.ASSET_SEMVER_RE if release.get("assetNamingPolicy") is not None else ods.SEMVER
+        if not version_pattern.fullmatch(version):
+            errors.append("invalid target version")
         if cfg.get("schemaVersion") != 2:
             errors.append("schemaVersion must be 2")
         for field in ("name", "slug", "tagline", "category", "status"):

@@ -113,8 +113,13 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
     print(f"Release Notes structure OK for v{version}")
     return 0
 
-def version_check(version, config_path="onlytools.config.json", legacy_tauri_path=None):
-    """Check all declared product version sources; retain legacy Tauri fallback."""
+def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.conf.json", *, config_path=None):
+    """Check version sources while preserving the original Python API.
+
+    Legacy callers may continue to pass pkg_path/tauri_path positionally or by
+    keyword. New integrations pass config_path=... to use build.versionFiles
+    from onlytools.config.json; the two calling conventions remain unambiguous.
+    """
     if not SEMVER.fullmatch(version):
         print("ERROR: invalid SemVer version"); return 1
     try:
@@ -122,34 +127,17 @@ def version_check(version, config_path="onlytools.config.json", legacy_tauri_pat
             from .check_product_version import check
         except ImportError:
             from check_product_version import check
-        if legacy_tauri_path is not None:
-            # Backward-compatible Python API: historically accepted explicit absolute paths.
-            for source in (config_path, legacy_tauri_path):
-                path = Path(source)
-                if path.suffix == ".json":
-                    data = read_json(path)
-                    actual = data.get("version") or data.get("package", {}).get("version")
-                elif path.suffix in (".csproj", ".props"):
-                    root = ET.parse(path).getroot()
-                    actual = root.findtext(".//Version") or root.findtext(".//VersionPrefix")
-                else:
-                    raise ValueError(f"Unsupported version source: {source}")
-                if actual != version:
-                    raise ValueError(f"{source}: expected {version}, got {actual}")
-            files = [config_path, legacy_tauri_path]
+        if config_path is None:
+            files = [pkg_path, tauri_path]
+            check(version, files, base_dir=None, allow_absolute=True)
         else:
             config_file = Path(config_path).resolve()
             cfg = read_json(config_file)
             files = cfg.get("build", {}).get("versionFiles")
             if files is None:
                 files = ["package.json", "src-tauri/tauri.conf.json"]
-            previous = Path.cwd()
-            try:
-                os.chdir(config_file.parent)
-                check(version, files)
-            finally:
-                os.chdir(previous)
-    except (OSError, ValueError, TypeError) as e:
+            check(version, files, base_dir=config_file.parent)
+    except (OSError, ValueError, TypeError, ET.ParseError) as e:
         print("ERROR:", e); return 1
     print(f"Version sources agree: {version} ({len(files)} declared source(s))")
     return 0

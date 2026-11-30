@@ -90,16 +90,20 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
     print(f"Release Notes structure OK for v{version}")
     return 0
 
-def version_check(version, config_path="onlytools.config.json"):
+def version_check(version, config_path="onlytools.config.json", legacy_tauri_path=None):
     """Check all declared product version sources; retain legacy Tauri fallback."""
     if not SEMVER.fullmatch(version):
         print("ERROR: invalid SemVer version"); return 1
     try:
         from check_product_version import check
-        cfg = read_json(config_path)
-        files = cfg.get("build", {}).get("versionFiles")
-        if files is None:
-            files = ["package.json", "src-tauri/tauri.conf.json"]
+        if legacy_tauri_path is not None:
+            # Backward-compatible Python API for callers using the old two-path signature.
+            files = [config_path, legacy_tauri_path]
+        else:
+            cfg = read_json(config_path)
+            files = cfg.get("build", {}).get("versionFiles")
+            if files is None:
+                files = ["package.json", "src-tauri/tauri.conf.json"]
         check(version, files)
     except (OSError, ValueError, TypeError) as e:
         print("ERROR:", e); return 1

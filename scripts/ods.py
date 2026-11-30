@@ -60,9 +60,9 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
         expected = f"# {product} v{version}"
         if first != expected: errors.append(f"title must be '{expected}' (actual: '{first}')")
         # Asset identity is declared by the release manifest, never inferred from filenames.
-        m = re.search(r"(?ms)^## Downloads\\s*(.*?)(?=^## |\\Z)", body)
+        m = re.search(r"(?ms)^## Downloads\s*(.*?)(?=^## |\Z)", body)
         listed = set(re.findall(r"\x60([^\x60]+)\x60", m.group(1))) if m else set()
-        listed = {name for name in listed if re.search(r"\\.(?:exe|msi|msix|zip|7z|html|txt|json)$", name, re.I)}
+        listed = {name for name in listed if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", name, re.I)}
         if not listed: errors.append("Downloads section lists no assets")
         if manifest_path:
             try:

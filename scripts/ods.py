@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ONLYTOOLS Standard utilities; Python standard library only."""
-import argparse, datetime, hashlib, json, re, sys\nimport xml.etree.ElementTree as ET
+import argparse, datetime, hashlib, json, re, sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:alpha|beta|rc)\.(0|[1-9]\d*))?$")

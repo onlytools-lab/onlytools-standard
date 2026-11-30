@@ -1,0 +1,21 @@
+name: Build Provenance Policy (Offline Read Only)
+on:
+  pull_request:
+    paths:
+      - 'scripts/verify_build_provenance.py'
+      - 'scripts/test_verify_build_provenance.py'
+      - 'docs/BUILD-PROVENANCE-POLICY-P1.md'
+      - '.github/workflows/build-provenance-policy-offline.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  provenance-policy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Offline build provenance policy tests
+        run: python -m unittest scripts.test_verify_build_provenance -v

@@ -1,5 +1,4 @@
 """Offline policy tests for GitHub Actions run and artifact metadata."""
-import copy
 import unittest
 from scripts.verify_build_provenance import verify_build_provenance
 
@@ -31,7 +30,7 @@ class BuildProvenanceTests(unittest.TestCase):
             "status": "completed",
             "conclusion": "success",
             "event": "workflow_dispatch",
-            "head_branch": "refs/heads/main",
+            "head_branch": "main",
         }
         self.artifact = {
             "id": 67890,
@@ -84,7 +83,7 @@ class BuildProvenanceTests(unittest.TestCase):
 
     def test_ref_not_allowlisted(self):
         self.manifest["buildRef"] = "refs/heads/release-candidate"
-        self.run["head_branch"] = "refs/heads/release-candidate"
+        self.run["head_branch"] = "release-candidate"
         self.assertTrue(self.verify())
 
     def test_artifact_id_mismatch(self):
@@ -101,6 +100,19 @@ class BuildProvenanceTests(unittest.TestCase):
 
     def test_fork_source_rejected(self):
         self.run["head_repository_full_name"] = "fork/onlyrep"
+        self.assertTrue(self.verify())
+
+    def test_invalid_policy_allowed_refs_type(self):
+        self.policy["allowed_refs"] = "refs/heads/main"
+        self.assertTrue(self.verify())
+
+    def test_boolean_workflow_id_rejected(self):
+        self.policy["workflow_id"] = True
+        self.assertTrue(self.verify())
+
+    def test_non_branch_ref_rejected(self):
+        self.manifest["buildRef"] = "refs/tags/v1.0.0"
+        self.run["head_branch"] = "v1.0.0"
         self.assertTrue(self.verify())
 
     def test_missing_inputs_fail_closed(self):

@@ -91,6 +91,101 @@ class T(unittest.TestCase):
         schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
         self.assertEqual(ods.config(config_path, str(schema)), 1)
 
+    def asset_policy_config(self):
+        cfg = json.loads(json.dumps(CFG))
+        cfg["release"]["assetNamingPolicy"] = {
+            "policyVersion": 1,
+            "versionRequired": True,
+            "platform": "windows",
+            "architecture": "x64",
+            "allowPrerelease": False,
+            "allowedTypes": {
+                "setup": {
+                    "extensions": ["msi", "exe"],
+                    "allowedExtensionSets": [["msi"], ["exe"]],
+                    "maxCount": 1
+                },
+                "portable": {
+                    "extensions": ["zip", "7z"],
+                    "allowedExtensionSets": [["zip"], ["7z"]],
+                    "maxCount": 1,
+                    "required": False
+                },
+                "symbols": {
+                    "extensions": ["zip"],
+                    "allowedExtensionSets": [["zip"]],
+                    "maxCount": 1,
+                    "required": False
+                },
+                "checksums": {
+                    "extensions": ["txt"],
+                    "allowedExtensionSets": [["txt"]],
+                    "maxCount": 1,
+                    "requiredWhenPayloadExists": True
+                },
+                "manifest": {
+                    "extensions": ["json"],
+                    "allowedExtensionSets": [["json"]],
+                    "maxCount": 1,
+                    "requiredWhenPayloadExists": True
+                },
+                "build-metadata": {
+                    "extensions": ["json"],
+                    "allowedExtensionSets": [["json"]],
+                    "maxCount": 1,
+                    "required": False
+                }
+            }
+        }
+        return cfg
+
+    def validate_config_object(self, cfg, filename):
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        return ods.config(self.w(filename, json.dumps(cfg)), str(schema))
+
+    def test_asset_naming_policy_schema_accepts_valid_additive_contract(self):
+        self.assertEqual(self.validate_config_object(self.asset_policy_config(), "valid-policy.json"), 0)
+
+    def test_asset_naming_policy_keeps_legacy_string_asset_naming(self):
+        cfg = self.asset_policy_config()
+        self.assertIsInstance(cfg["release"]["assetNaming"], str)
+        self.assertEqual(self.validate_config_object(cfg, "legacy-string-plus-policy.json"), 0)
+
+    def test_asset_naming_policy_rejects_asset_naming_type_change(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNaming"] = {"policyVersion": 1}
+        self.assertEqual(self.validate_config_object(cfg, "breaking-asset-naming.json"), 1)
+
+    def test_asset_naming_policy_rejects_unknown_artifact_type(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["archive"] = {
+            "extensions": ["zip"],
+            "allowedExtensionSets": [["zip"]],
+            "maxCount": 1
+        }
+        self.assertEqual(self.validate_config_object(cfg, "unknown-artifact-type.json"), 1)
+
+    def test_asset_naming_policy_rejects_invalid_extension_for_type(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]["extensions"] = ["zip"]
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]["allowedExtensionSets"] = [["zip"]]
+        self.assertEqual(self.validate_config_object(cfg, "invalid-setup-extension.json"), 1)
+
+    def test_asset_naming_policy_rejects_missing_required_policy_fields(self):
+        cfg = self.asset_policy_config()
+        del cfg["release"]["assetNamingPolicy"]["architecture"]
+        self.assertEqual(self.validate_config_object(cfg, "missing-policy-field.json"), 1)
+
+    def test_asset_naming_policy_rejects_unknown_policy_keys(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowAnything"] = True
+        self.assertEqual(self.validate_config_object(cfg, "unknown-policy-key.json"), 1)
+
+    def test_asset_naming_policy_rejects_duplicate_or_empty_extension_sets(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]["allowedExtensionSets"] = [["msi", "msi"]]
+        self.assertEqual(self.validate_config_object(cfg, "duplicate-extension-set.json"), 1)
+
     # ---- changelog ----
     def test_changelog_ok(self):
         self.assertEqual(ods.changelog_check(str(self.d / "CHANGELOG.md"), "0.7.1", str(self.d / "onlytools.config.json")), 0)

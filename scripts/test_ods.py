@@ -97,9 +97,31 @@ class T(unittest.TestCase):
         p = self.w("RN.md", GOOD_NOTES.replace("# OnlyRep v0.7.1", "# OnlyRep v0.7.0"))
         self.assertEqual(ods.release(p, "0.7.1", str(self.d / "onlytools.config.json")), 1)
 
-    def test_release_stale_asset_name_rejected(self):
-        p = self.w("RN.md", GOOD_NOTES.replace("OnlyRep-Setup-v0.7.1-x64.exe", "OnlyRep-Setup-v0.7.0-x64.exe"))
-        self.assertEqual(ods.release(p, "0.7.1", str(self.d / "onlytools.config.json")), 1)
+    def test_release_filename_does_not_define_version(self):
+        p = self.w("RN.md", GOOD_NOTES.replace("OnlyRep-Setup-v0.7.1-x64.exe", "OnlyRep-Setup-x64.exe"))
+        self.assertEqual(ods.release(p, "0.7.1", str(self.d / "onlytools.config.json")), 0)
+
+    def test_onlycut_manifest_asset_without_version_in_filename(self):
+        notes = GOOD_NOTES.replace("# OnlyRep v0.7.1", "# OnlyCut v1.0.1").replace(
+            "OnlyRep-Setup-v0.7.1-x64.exe", "CutPic-Setup-x64.msi").replace(
+            "OnlyRep-Portable-v0.7.1-x64.exe", "SHA256SUMS.txt")
+        notes_path = self.w("OnlyCut-Notes.md", notes)
+        manifest = {"version": "1.0.1", "assets": [
+            {"name": "CutPic-Setup-x64.msi", "size": 123, "sha256": "a" * 64},
+            {"name": "SHA256SUMS.txt", "size": 88, "sha256": "b" * 64}
+        ]}
+        manifest_path = self.w("manifest.json", json.dumps(manifest))
+        cfg = dict(CFG)
+        cfg["product"] = dict(CFG["product"], name="OnlyCut", slug="onlycut")
+        cfg_path = self.w("onlycut.config.json", json.dumps(cfg))
+        self.assertEqual(ods.release(notes_path, "1.0.1", cfg_path, manifest_path), 0)
+
+    def test_release_manifest_extra_asset_rejected(self):
+        manifest = {"version": "0.7.1", "assets": [
+            {"name": "unexpected.exe", "size": 12, "sha256": "a" * 64}
+        ]}
+        manifest_path = self.w("manifest.json", json.dumps(manifest))
+        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", str(self.d / "onlytools.config.json"), manifest_path), 1)
 
     def test_release_todo_rejected(self):
         p = self.w("RN.md", GOOD_NOTES + "\nTODO\n")

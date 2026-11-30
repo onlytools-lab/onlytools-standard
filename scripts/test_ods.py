@@ -161,6 +161,13 @@ class T(unittest.TestCase):
     def test_version_mismatch_rejected(self):
         self.assertEqual(ods.version_check("0.7.2", str(self.d / "package.json"), str(self.d / "src-tauri" / "tauri.conf.json")), 1)
 
+    def test_version_legacy_keyword_api_is_preserved(self):
+        self.assertEqual(ods.version_check(
+            version="0.7.1",
+            pkg_path=str(self.d / "package.json"),
+            tauri_path=str(self.d / "src-tauri" / "tauri.conf.json")
+        ), 0)
+
     def test_version_uses_declared_dotnet_sources(self):
         project = self.d / "OnlyCut.csproj"
         project.write_text("<Project><PropertyGroup><Version>1.0.1</Version></PropertyGroup></Project>", encoding="utf-8")
@@ -168,6 +175,22 @@ class T(unittest.TestCase):
         cfg["build"] = {"versionFiles": ["OnlyCut.csproj"]}
         cfg_path = self.w("onlycut.config.json", json.dumps(cfg))
         self.assertEqual(ods.version_check("1.0.1", config_path=cfg_path), 0)
+
+    def test_version_malformed_msbuild_returns_failure(self):
+        project = self.d / "Broken.csproj"
+        project.write_text("<Project>", encoding="utf-8")
+        cfg = dict(CFG)
+        cfg["build"] = {"versionFiles": ["Broken.csproj"]}
+        cfg_path = self.w("broken.config.json", json.dumps(cfg))
+        self.assertEqual(ods.version_check("1.0.1", config_path=cfg_path), 1)
+
+    def test_validate_version_cli_uses_config_driven_api(self):
+        import unittest.mock
+        with unittest.mock.patch.object(sys, "argv", [
+            "ods.py", "validate-version", "--version", "0.7.1",
+            "--config", str(self.d / "onlytools.config.json")
+        ]):
+            self.assertEqual(ods.main(), 0)
 
 
 if __name__ == "__main__":

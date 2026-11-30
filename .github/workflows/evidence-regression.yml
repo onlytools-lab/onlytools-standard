@@ -8,16 +8,23 @@ on:
       - 'requirements-validation.txt'
       - '.github/workflows/evidence-regression.yml'
   workflow_dispatch:
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
   evidence:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+          cache: 'pip'
+          cache-dependency-path: requirements-validation.txt
       - name: Install validation dependencies
         run: python -m pip install -r requirements-validation.txt
       - name: OnlyCut and OnlyRep evidence regressions

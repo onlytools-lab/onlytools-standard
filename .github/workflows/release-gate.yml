@@ -13,16 +13,21 @@ on:
         default: 'RELEASE_NOTES.md'
         type: string
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
 jobs:
   release-validation:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.12'
       - name: Validate Release Notes
         run: python scripts/ods.py validate-release --notes "${{ inputs.notes }}" --version "${{ inputs.version }}"

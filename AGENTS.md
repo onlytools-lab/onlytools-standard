@@ -1,6 +1,6 @@
 # ONLYTOOLS AI Engineering Instructions
 
-This is the canonical instruction file. Read it and `onlytools.config.json` before making changes.
+This is the canonical instruction file. Read it, `onlytools.config.json`, and `skills/onlytools-product-engineering/SKILL.md` before making changes. The Skill operationalizes the workflow; this file remains authoritative if wording differs.
 
 ## Before work
 1. Inspect README, CHANGELOG, config, source, build scripts, tests, current version and latest tag.
@@ -34,6 +34,12 @@ Follow Keep a Changelog categories: Added, Changed, Deprecated, Removed, Fixed, 
 
 ## Authorization
 AI may prepare code, docs, builds, and draft notes. Do not publish a public Release, push a release tag, overwrite assets, or deploy production without explicit user approval.
+
+## Cross-stack verification
+Use `build.commands` and `build.versionFiles` as discovery hints, then inspect the actual manifests and scripts before executing them. For Tauri, inspect npm scripts, lockfile, TypeScript tests, Rust toolchain, and Tauri bundling. For .NET/WPF/WiX, inspect SDK pinning, solution/projects, target framework, runtime identifiers, WiX configuration, and test projects. Linux CI is not evidence of Windows installer, GUI, upgrade, or uninstall behavior. Mark unsupported or unexecuted checks NOT TESTED.
+
+## Governance baseline
+Prefer simple, stable Level-1 controls. Do not introduce cryptographic provenance machinery without separate approval. Work on isolated branches and Draft PRs where requested. Never merge, mark ready, create tags, publish releases, overwrite assets, or deploy without explicit authorization.
 
 ## Completion report
 Report completed work, changed files, exact commands/results, skipped checks, risks, and (for release tasks) proposed version/tag/title/assets/hashes/remaining approvals.

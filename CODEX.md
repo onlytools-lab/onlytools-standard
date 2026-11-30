@@ -1,1 +1,3 @@
-Use `AGENTS.md` as the canonical instruction source. Read it and `onlytools.config.json` before acting. Apply the ONLYTOOLS Skill when available. Do not publish or push release tags without explicit authorization.\n
+# Codex — ONLYTOOLS entry point
+
+Before acting, read the repository-root `AGENTS.md`, `onlytools.config.json`, and `skills/onlytools-product-engineering/SKILL.md`. `AGENTS.md` is authoritative; the Skill provides the operational workflow. Inspect actual source and scripts, preserve existing product workflows, and report PASS / FAIL / NOT TESTED separately. Never publish, push a release tag, merge, or deploy without explicit user authorization.

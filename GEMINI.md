@@ -1,1 +1,3 @@
-Read `AGENTS.md` and `onlytools.config.json` before work. Follow their engineering, documentation, Windows packaging, versioning, and release requirements. Never invent product facts or test results.\n
+# Gemini — ONLYTOOLS entry point
+
+Before acting, read the repository-root `AGENTS.md`, `onlytools.config.json`, and `skills/onlytools-product-engineering/SKILL.md`. `AGENTS.md` is authoritative; the Skill provides the operational workflow. Inspect actual source and scripts, preserve existing product workflows, and report PASS / FAIL / NOT TESTED separately. Never publish, push a release tag, merge, or deploy without explicit user authorization.

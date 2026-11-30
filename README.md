@@ -98,15 +98,15 @@ CHANGELOG.md
 ```bash
 python scripts/ods.py validate-config --config onlytools.config.json
 python scripts/ods.py validate-readme --readme README.md
-python scripts/ods.py validate-version --version 1.2.0        # 版本一致性（tag ↔ package.json ↔ tauri.conf.json）
+python scripts/ods.py validate-version --version 1.2.0        # 按 build.versionFiles 校验产品声明的版本源
 python scripts/ods.py validate-changelog --version 1.2.0      # 发布用：当前版本章节闭环
 python scripts/ods.py validate-changelog --structure-only     # 日常 PR 用：只看结构
 ```
 
-发布说明完整校验（发布门禁用）：
+发布说明结构校验（可选 manifest 精确核对资产清单；不从文件名推断版本）：
 
 ```bash
-python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0
+python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0\npython scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0 --manifest release-manifest.json
 ```
 
 Draft Release 安全收尾（白名单清理 + 清单核验 + 转正式，详见 `scripts/finalize_release.py` 顶部注释）：
@@ -242,6 +242,6 @@ AI 可以协助编写代码、更新文档、运行测试、构建安装包和�
 
 ## 多技术栈版本检查（接入试点）
 
-`scripts/check_product_version.py` 从产品的 `onlytools.config.json` 中读取 `build.versionFiles`，支持 JSON（package.json、tauri.conf.json）及 MSBuild XML（.csproj、.props）版本字段。未配置时默认检查 Tauri 两文件。该独立检查器不替换现有 `ods.py validate-version`，避免破坏已部署 CLI。发布资产与签名工作流必须按产品实际情况适配；OnlyPing 的现有签名发布工作流保持不变。
+`scripts/check_product_version.py` 与 `ods.py validate-version` 从产品的 `onlytools.config.json` 中读取 `build.versionFiles`，支持 JSON（package.json、tauri.conf.json）及 MSBuild XML（.csproj、.props）版本字段。未配置时保留 Tauri 两文件默认值以兼容旧产品；新接入产品应显式声明全部版本源。发布资产与签名工作流必须按产品实际情况适配；OnlyPing 的现有签名发布工作流保持不变。
 
 示例：`python scripts/check_product_version.py --version 0.1.4-alpha.1`。

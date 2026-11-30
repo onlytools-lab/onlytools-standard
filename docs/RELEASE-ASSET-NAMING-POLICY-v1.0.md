@@ -153,7 +153,8 @@ The following is the canonical additive v1.0 configuration shape implemented by 
         "setup": {
           "extensions": ["msi", "exe"],
           "allowedExtensionSets": [["msi"], ["exe"]],
-          "maxCount": 1
+          "maxCount": 1,
+          "required": true
         },
         "portable": {
           "extensions": ["zip", "7z"],

@@ -70,7 +70,7 @@ The generic `archive` type is excluded because it does not communicate purpose. 
 
 Cardinality and optionality:
 
-- `setup` is the normal distributable package for an installer-based product. A product may publish MSI or EXE; it MUST NOT publish both in one Release by default. Publishing both requires an explicit product-level configuration declaring both installer formats and a regression test for the exact asset set.
+- `setup` is the normal distributable package for an installer-based product. A product may publish MSI or EXE; it MUST NOT publish both in one Release by default. The structured policy configuration MUST express permitted extension combinations explicitly (see `allowedExtensionSets` below). The default setup combinations are exactly `[["msi"], ["exe"]]`; publishing both requires an explicit product-level configuration of exactly `[["msi", "exe"]]` and a regression test for that exact asset set. Merely increasing `maxCount` to 2 MUST NOT permit two MSI files or two EXE files.
 - `portable`, `symbols`, and `build-metadata` are optional. Their absence is valid unless a product's own release plan explicitly requires them.
 - A Release with at least one payload asset MUST include exactly one `manifest` and exactly one `checksums` asset.
 - A Release MUST NOT contain more than one asset for the same artifact type unless an explicitly approved product configuration permits that exact combination.
@@ -152,6 +152,7 @@ The following is illustrative. Exact placement and constraints must be reconcile
       "allowedTypes": {
         "setup": {
           "extensions": ["msi", "exe"],
+          "allowedExtensionSets": [["msi"], ["exe"]],
           "maxCount": 1
         },
         "portable": {
@@ -195,6 +196,9 @@ The Schema SHOULD enforce:
 - `allowPrerelease` is an explicit boolean;
 - artifact types are restricted to the closed registry;
 - extensions are restricted by artifact type;
+- `allowedExtensionSets` is an array of non-empty, duplicate-free extension sets whose members are a subset of that artifact type's `extensions`;
+- for `setup`, the default exact sets are `[["msi"], ["exe"]]`; a product that explicitly ships both formats changes this to `[["msi", "exe"]]` and sets `maxCount: 2`;
+- actual Release inventory MUST equal one explicitly allowed extension set for each artifact type; `maxCount` is only a ceiling and MUST NOT replace exact-set validation;
 - cardinality values are positive bounded integers;
 - unknown policy keys are rejected unless a documented forward-compatibility rule explicitly permits them.
 

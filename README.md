@@ -106,7 +106,8 @@ python scripts/ods.py validate-changelog --structure-only     # 日常 PR 用：
 发布说明结构校验（可选 manifest 精确核对资产清单；不从文件名推断版本）：
 
 ```bash
-python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0\npython scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0 --manifest release-manifest.json
+python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0
+python scripts/ods.py validate-release --notes RELEASE-NOTES-v1.2.0.md --version 1.2.0 --manifest release-manifest.json
 ```
 
 Draft Release 安全收尾（白名单清理 + 清单核验 + 转正式，详见 `scripts/finalize_release.py` 顶部注释）：

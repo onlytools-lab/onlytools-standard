@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ONLYTOOLS Standard utilities; Python standard library only."""
-import argparse, datetime, hashlib, json, re, sys
+import argparse, datetime, hashlib, json, re, sys\nimport xml.etree.ElementTree as ET
 from pathlib import Path
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:alpha|beta|rc)\.(0|[1-9]\d*))?$")
@@ -100,7 +100,19 @@ def version_check(version, config_path="onlytools.config.json", legacy_tauri_pat
         except ImportError:
             from check_product_version import check
         if legacy_tauri_path is not None:
-            # Backward-compatible Python API for callers using the old two-path signature.
+            # Backward-compatible Python API: historically accepted explicit absolute paths.
+            for source in (config_path, legacy_tauri_path):
+                path = Path(source)
+                if path.suffix == ".json":
+                    data = read_json(path)
+                    actual = data.get("version") or data.get("package", {}).get("version")
+                elif path.suffix in (".csproj", ".props"):
+                    root = ET.parse(path).getroot()
+                    actual = root.findtext(".//Version") or root.findtext(".//VersionPrefix")
+                else:
+                    raise ValueError(f"Unsupported version source: {source}")
+                if actual != version:
+                    raise ValueError(f"{source}: expected {version}, got {actual}")
             files = [config_path, legacy_tauri_path]
         else:
             cfg = read_json(config_path)

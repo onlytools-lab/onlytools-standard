@@ -11,23 +11,45 @@ def read_json(path):
     try: return json.loads(Path(path).read_text(encoding="utf-8"))
     except Exception as e: raise ValueError(f"Cannot read JSON {path}: {e}")
 
-def config(path):
-    c=read_json(path); errors=[]
-    if c.get("schemaVersion") != 2: errors.append("schemaVersion must equal 2")
-    p=c.get("product",{}); r=c.get("repository",{}); rel=c.get("release",{}); b=c.get("build",{})
-    for k in ("name","slug","tagline","category","status"):
-        if not p.get(k): errors.append(f"product.{k} is required")
-    if p.get("slug") and not re.fullmatch(r"[a-z0-9-]+",p["slug"]): errors.append("product.slug must be lowercase slug")
-    if r.get("owner") != "onlytools-lab": errors.append("repository.owner must be onlytools-lab")
-    for k in ("name","url"):
-        if not r.get(k): errors.append(f"repository.{k} is required")
-    if rel.get("tagPrefix") != "v": errors.append("release.tagPrefix must be v")
-    if not isinstance(rel.get("requireSha256"),bool): errors.append("release.requireSha256 must be boolean")
-    if not isinstance(b.get("commands"),dict): errors.append("build.commands must be an object")
+def config(path, schema_path=None):
+    """Validate product configuration exclusively against the canonical JSON Schema."""
+    config_file = Path(path).resolve()
+    if schema_path:
+        schema_file = Path(schema_path).resolve()
+    else:
+        schema_file = Path(__file__).resolve().parent.parent / "schemas" / "onlytools-config.schema.json"
+    if not schema_file.is_file():
+        print(f"ERROR: canonical config schema not found: {schema_file}")
+        print("Copy schemas/onlytools-config.schema.json alongside the ODS integration.")
+        return 1
+    try:
+        import jsonschema
+    except ImportError:
+        print("ERROR: missing validation dependency 'jsonschema'. Install requirements-validation.txt.")
+        return 1
+    try:
+        instance = read_json(config_file)
+        schema = read_json(schema_file)
+        jsonschema.Draft202012Validator.check_schema(schema)
+        validator = jsonschema.Draft202012Validator(
+            schema, format_checker=jsonschema.FormatChecker()
+        )
+        errors = sorted(
+            validator.iter_errors(instance),
+            key=lambda error: tuple(str(part) for part in error.absolute_path)
+        )
+    except (OSError, ValueError, TypeError) as e:
+        print(f"ERROR: config/schema validation could not run: {e}")
+        return 1
     if errors:
-        print("\\n".join("ERROR: "+e for e in errors)); return 1
-    print(f"Config structure OK: {p['name']} ({p['slug']})")
-    if "TODO" in json.dumps(c): print("WARNING: TODO values remain; verify before release.")
+        for error in errors:
+            location = ".".join(str(part) for part in error.absolute_path) or "<root>"
+            print(f"ERROR: {location}: {error.message}")
+        return 1
+    product = instance.get("product", {})
+    print(f"Config schema OK: {product.get('name')} ({product.get('slug')})")
+    if "TODO" in json.dumps(instance, ensure_ascii=False):
+        print("WARNING: TODO values remain; verify before release.")
     return 0
 
 def readme(path):
@@ -98,11 +120,11 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
     return 0
 
 def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.conf.json", *, config_path=None):
-    """Check version sources.
+    """Check version sources while preserving the original Python API.
 
-    Backward compatibility: the original pkg_path/tauri_path positional and
-    keyword API remains supported. New integrations pass config_path=... to
-    use build.versionFiles from onlytools.config.json.
+    Legacy callers may continue to pass pkg_path/tauri_path positionally or by
+    keyword. New integrations pass config_path=... to use build.versionFiles
+    from onlytools.config.json; the two calling conventions remain unambiguous.
     """
     if not SEMVER.fullmatch(version):
         print("ERROR: invalid SemVer version"); return 1
@@ -112,7 +134,6 @@ def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.
         except ImportError:
             from check_product_version import check
         if config_path is None:
-            # Preserve the original two-path API, including pkg_path=/tauri_path= keywords.
             files = [pkg_path, tauri_path]
             check(version, files, base_dir=None, allow_absolute=True)
         else:
@@ -227,7 +248,7 @@ TODO: Add actual assets and SHA-256.
 
 def main():
     p=argparse.ArgumentParser(prog="ods"); s=p.add_subparsers(dest="cmd",required=True)
-    x=s.add_parser("validate-config"); x.add_argument("--config",required=True)
+    x=s.add_parser("validate-config"); x.add_argument("--config",required=True); x.add_argument("--schema",default=None)
     x=s.add_parser("validate-readme"); x.add_argument("--readme",default="README.md")
     x=s.add_parser("validate-release"); x.add_argument("--notes",required=True); x.add_argument("--version",required=True); x.add_argument("--manifest",default=None); x.add_argument("--config",default="onlytools.config.json")
     x=s.add_parser("validate-version"); x.add_argument("--version",required=True); x.add_argument("--config",default="onlytools.config.json")
@@ -236,7 +257,7 @@ def main():
     x=s.add_parser("release-notes"); x.add_argument("--config",default="onlytools.config.json"); x.add_argument("--changelog",default="CHANGELOG.md"); x.add_argument("--version",required=True); x.add_argument("--output",default="RELEASE_NOTES.md")
     a=p.parse_args()
     try:
-        if a.cmd=="validate-config": return config(a.config)
+        if a.cmd=="validate-config": return config(a.config,a.schema)
         if a.cmd=="validate-readme": return readme(a.readme)
         if a.cmd=="validate-release": return release(a.notes,a.version,a.config,a.manifest)
         if a.cmd=="validate-version": return version_check(a.version, config_path=a.config)

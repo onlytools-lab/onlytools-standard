@@ -3,6 +3,10 @@
 ## [Unreleased]
 
 ### Changed
+- `schemas/onlytools-config.schema.json` is now the canonical ONLYTOOLS product configuration contract (JSON Schema Draft 2020-12), covering the current five product starter configurations without rewriting product facts.
+- `scripts/ods.py validate-config` delegates structural validation to the canonical schema; the previous parallel hand-written field checks are removed.
+- ODS CI installs the declared validator dependency and validates all five product starter configurations against the same schema.
+- Product integration documentation now includes the schema and validation dependency alongside ODS.
 - `validate-version` now checks explicitly declared `build.versionFiles` across JSON and MSBuild sources while retaining the legacy Tauri fallback and Python call signature.
 - `validate-release` no longer infers version or product identity from asset filenames; optional `--manifest` validates the declared asset inventory, names, sizes, and SHA-256 syntax.
 - ODS CI now executes the CLI regression suite.

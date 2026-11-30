@@ -4,8 +4,11 @@ The commands below are implemented by `scripts/ods.py`. The standalone `onlytool
 
 ## Implemented ODS commands
 
+`validate-config` delegates structural validation to `schemas/onlytools-config.schema.json` (JSON Schema Draft 2020-12). The optional `--schema` flag overrides the default repository schema path. Product-repository integrations must copy the schema alongside `scripts/ods.py` and install `requirements-validation.txt`; ODS does not maintain a second hand-written config contract.
+
 ```bash
-python scripts/ods.py validate-config --config onlytools.config.json
+python -m pip install -r requirements-validation.txt
+python scripts/ods.py validate-config --config onlytools.config.json --schema schemas/onlytools-config.schema.json
 python scripts/ods.py validate-readme --readme README.md
 python scripts/ods.py validate-version --version 1.2.3 --config onlytools.config.json
 python scripts/ods.py validate-changelog --version 1.2.3

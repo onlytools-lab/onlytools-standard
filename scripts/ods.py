@@ -95,7 +95,10 @@ def version_check(version, config_path="onlytools.config.json", legacy_tauri_pat
     if not SEMVER.fullmatch(version):
         print("ERROR: invalid SemVer version"); return 1
     try:
-        from check_product_version import check
+        try:
+            from .check_product_version import check
+        except ImportError:
+            from check_product_version import check
         if legacy_tauri_path is not None:
             # Backward-compatible Python API for callers using the old two-path signature.
             files = [config_path, legacy_tauri_path]

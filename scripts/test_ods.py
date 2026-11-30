@@ -344,5 +344,209 @@ class T(unittest.TestCase):
             self.assertEqual(ods.main(), 0)
 
 
+
+    # ---- Release Asset Naming Policy v1.0 validator ----
+    def make_asset_case(self, version="1.2.3", payload_specs=None, allow_prerelease=False, dual_setup=False):
+        cfg = self.asset_policy_config()
+        policy = cfg["release"]["assetNamingPolicy"]
+        policy["allowPrerelease"] = allow_prerelease
+        if dual_setup:
+            policy["allowedTypes"]["setup"]["allowedExtensionSets"] = [["msi", "exe"]]
+            policy["allowedTypes"]["setup"]["maxCount"] = 2
+        config_path = self.w("asset-policy-case.json", json.dumps(cfg))
+        assets_dir = self.d / ("assets-" + version.replace(".", "-"))
+        assets_dir.mkdir()
+        if payload_specs is None:
+            payload_specs = [("setup", "exe", b"setup-payload")]
+        entries = []
+        for artifact_type, extension, payload in payload_specs:
+            name = f"onlyrep-{artifact_type}-v{version}-windows-x64.{extension}"
+            path = assets_dir / name
+            path.write_bytes(payload)
+            entries.append({
+                "name": name,
+                "size": len(payload),
+                "sha256": __import__("hashlib").sha256(payload).hexdigest()
+            })
+        checksums_name = f"onlyrep-checksums-v{version}-windows-x64.txt"
+        manifest_name = f"onlyrep-manifest-v{version}-windows-x64.json"
+        checksums_text = "".join(
+            f"{entry['sha256']}  {entry['name']}\n"
+            for entry in sorted(entries, key=lambda item: item["name"])
+        )
+        (assets_dir / checksums_name).write_text(checksums_text, encoding="utf-8", newline="")
+        manifest = {
+            "schemaVersion": 1,
+            "version": version,
+            "checksums": checksums_name,
+            "assets": entries
+        }
+        manifest_path = assets_dir / manifest_name
+        manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+        return config_path, assets_dir, manifest_path, manifest, checksums_name
+
+    def run_asset_case(self, case, version="1.2.3", tag=None):
+        config_path, assets_dir, manifest_path, _manifest, _checksums_name = case
+        return ods.validate_assets(
+            version, tag or ("v" + version), str(manifest_path),
+            str(assets_dir), config_path
+        )
+
+    def test_validate_assets_accepts_canonical_setup_exe(self):
+        self.assertEqual(self.run_asset_case(self.make_asset_case()), 0)
+
+    def test_validate_assets_accepts_canonical_setup_msi(self):
+        case = self.make_asset_case(payload_specs=[("setup", "msi", b"msi")])
+        self.assertEqual(self.run_asset_case(case), 0)
+
+    def test_validate_assets_accepts_portable_7z_symbols_and_build_metadata(self):
+        case = self.make_asset_case(payload_specs=[
+            ("setup", "exe", b"setup"),
+            ("portable", "7z", b"portable"),
+            ("symbols", "zip", b"symbols"),
+            ("build-metadata", "json", b'{"build":"ci"}')
+        ])
+        self.assertEqual(self.run_asset_case(case), 0)
+
+    def test_validate_assets_accepts_explicit_dual_installer_set(self):
+        case = self.make_asset_case(
+            payload_specs=[("setup", "msi", b"msi"), ("setup", "exe", b"exe")],
+            dual_setup=True
+        )
+        self.assertEqual(self.run_asset_case(case), 0)
+
+    def test_validate_assets_rejects_dual_installer_without_explicit_permission(self):
+        case = self.make_asset_case(
+            payload_specs=[("setup", "msi", b"msi"), ("setup", "exe", b"exe")]
+        )
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_legacy_unversioned_filename(self):
+        case = self.make_asset_case()
+        config_path, assets_dir, manifest_path, manifest, checksums_name = case
+        old_name = next(iter(manifest["assets"]))["name"]
+        legacy_name = "OnlyRep-Setup.exe"
+        (assets_dir / old_name).rename(assets_dir / legacy_name)
+        manifest["assets"][0]["name"] = legacy_name
+        manifest["assets"][0]["size"] = (assets_dir / legacy_name).stat().st_size
+        manifest["assets"][0]["sha256"] = __import__("hashlib").sha256((assets_dir / legacy_name).read_bytes()).hexdigest()
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        (assets_dir / checksums_name).write_text(
+            f"{manifest['assets'][0]['sha256']}  {legacy_name}\n", encoding="utf-8"
+        )
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_wrong_product_slug(self):
+        case = self.make_asset_case()
+        config_path, assets_dir, manifest_path, manifest, _ = case
+        good = manifest["assets"][0]["name"]
+        bad = good.replace("onlyrep-", "onlycut-", 1)
+        (assets_dir / good).rename(assets_dir / bad)
+        manifest["assets"][0]["name"] = bad
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        (assets_dir / manifest["checksums"]).write_text(
+            f"{manifest['assets'][0]['sha256']}  {bad}\n", encoding="utf-8"
+        )
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_wrong_platform_or_architecture(self):
+        for token in ("linux-x64", "windows-arm64"):
+            with self.subTest(token=token):
+                case = self.make_asset_case()
+                _cfg, assets_dir, manifest_path, manifest, checksums_name = case
+                old = manifest["assets"][0]["name"]
+                new = old.replace("windows-x64", token)
+                (assets_dir / old).rename(assets_dir / new)
+                manifest["assets"][0]["name"] = new
+                manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+                (assets_dir / checksums_name).write_text(
+                    f"{manifest['assets'][0]['sha256']}  {new}\n", encoding="utf-8"
+                )
+                self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_wrong_release_version(self):
+        case = self.make_asset_case()
+        self.assertEqual(self.run_asset_case(case, version="1.2.4"), 1)
+
+    def test_validate_assets_rejects_mismatched_tag(self):
+        case = self.make_asset_case()
+        self.assertEqual(self.run_asset_case(case, tag="v1.2.2"), 1)
+
+    def test_validate_assets_rejects_malformed_and_build_metadata_versions(self):
+        for version in ("01.2.3", "1.2", "1.2.3+build.4"):
+            with self.subTest(version=version):
+                case = self.make_asset_case()
+                self.assertEqual(self.run_asset_case(case, version=version), 1)
+
+    def test_validate_assets_rejects_prerelease_when_disabled(self):
+        version = "1.2.3-rc.1"
+        case = self.make_asset_case(version=version)
+        self.assertEqual(self.run_asset_case(case, version=version), 1)
+
+    def test_validate_assets_accepts_prerelease_when_enabled(self):
+        version = "1.2.3-rc.1"
+        case = self.make_asset_case(version=version, allow_prerelease=True)
+        self.assertEqual(self.run_asset_case(case, version=version), 0)
+
+    def test_validate_assets_rejects_extra_undeclared_file(self):
+        case = self.make_asset_case()
+        case[1].joinpath("unexpected.txt").write_text("extra", encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_manifest_missing_payload_entry(self):
+        case = self.make_asset_case(payload_specs=[
+            ("setup", "exe", b"setup"), ("portable", "zip", b"portable")
+        ])
+        case[3]["assets"].pop()
+        case[2].write_text(json.dumps(case[3]), encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_manifest_size_mismatch(self):
+        case = self.make_asset_case()
+        case[3]["assets"][0]["size"] += 1
+        case[2].write_text(json.dumps(case[3]), encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_manifest_hash_mismatch(self):
+        case = self.make_asset_case()
+        case[3]["assets"][0]["sha256"] = "0" * 64
+        case[2].write_text(json.dumps(case[3]), encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_checksums_mismatch(self):
+        case = self.make_asset_case()
+        case[1].joinpath(case[4]).write_text("0" * 64 + "  wrong.exe\n", encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_manifest_self_reference(self):
+        case = self.make_asset_case()
+        case[3]["assets"].append({
+            "name": case[2].name, "size": case[2].stat().st_size,
+            "sha256": __import__("hashlib").sha256(case[2].read_bytes()).hexdigest()
+        })
+        case[2].write_text(json.dumps(case[3]), encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_legacy_config_without_opt_in(self):
+        case = self.make_asset_case()
+        case[0] = self.w("legacy-config.json", json.dumps(CFG))
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_empty_payload_set(self):
+        case = self.make_asset_case()
+        _cfg, assets_dir, manifest_path, manifest, checksums_name = case
+        payload = manifest["assets"][0]
+        (assets_dir / payload["name"]).unlink()
+        manifest["assets"] = []
+        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+        (assets_dir / checksums_name).write_text("", encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
+    def test_validate_assets_rejects_malformed_manifest_schema(self):
+        case = self.make_asset_case()
+        case[3]["unexpected"] = "not allowed"
+        case[2].write_text(json.dumps(case[3]), encoding="utf-8")
+        self.assertEqual(self.run_asset_case(case), 1)
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

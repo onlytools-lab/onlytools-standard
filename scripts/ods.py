@@ -65,6 +65,12 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
         listed = set(re.findall(r"\x60([^\x60]+)\x60", m.group(1))) if m else set()
         listed = {name for name in listed if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", name, re.I)}
         if not listed: errors.append("Downloads section lists no assets")
+        # A product opts into strict asset-policy enforcement only through its
+        # structured config. Legacy string-only configs remain compatible but
+        # must never be reported as policy-compliant.
+        policy = c.get("release", {}).get("assetNamingPolicy")
+        if policy is not None and not manifest_path:
+            errors.append("adopted assetNamingPolicy requires --manifest")
         if manifest_path:
             try:
                 manifest = read_json(manifest_path)
@@ -88,11 +94,16 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
                 errors.append(f"cannot validate release manifest: {e}")
     if errors:
         print("\n".join("ERROR: "+e for e in errors)); return 1
-    print(f"Release Notes structure OK for v{version}")
+    print(f"Release Notes structure OK for v{version}" + (" (asset policy enforced)" if c.get("release", {}).get("assetNamingPolicy") is not None and manifest_path else " (LEGACY_MODE; not asset-policy compliant)" if c.get("release", {}).get("assetNamingPolicy") is None else ""))
     return 0
 
-def version_check(version, config_path="onlytools.config.json", legacy_tauri_path=None):
-    """Check all declared product version sources; retain legacy Tauri fallback."""
+def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.conf.json", *, config_path=None):
+    """Check version sources.
+
+    Backward compatibility: the original pkg_path/tauri_path positional and
+    keyword API remains supported. New integrations pass config_path=... to
+    use build.versionFiles from onlytools.config.json.
+    """
     if not SEMVER.fullmatch(version):
         print("ERROR: invalid SemVer version"); return 1
     try:
@@ -100,34 +111,18 @@ def version_check(version, config_path="onlytools.config.json", legacy_tauri_pat
             from .check_product_version import check
         except ImportError:
             from check_product_version import check
-        if legacy_tauri_path is not None:
-            # Backward-compatible Python API: historically accepted explicit absolute paths.
-            for source in (config_path, legacy_tauri_path):
-                path = Path(source)
-                if path.suffix == ".json":
-                    data = read_json(path)
-                    actual = data.get("version") or data.get("package", {}).get("version")
-                elif path.suffix in (".csproj", ".props"):
-                    root = ET.parse(path).getroot()
-                    actual = root.findtext(".//Version") or root.findtext(".//VersionPrefix")
-                else:
-                    raise ValueError(f"Unsupported version source: {source}")
-                if actual != version:
-                    raise ValueError(f"{source}: expected {version}, got {actual}")
-            files = [config_path, legacy_tauri_path]
+        if config_path is None:
+            # Preserve the original two-path API, including pkg_path=/tauri_path= keywords.
+            files = [pkg_path, tauri_path]
+            check(version, files, base_dir=None, allow_absolute=True)
         else:
             config_file = Path(config_path).resolve()
             cfg = read_json(config_file)
             files = cfg.get("build", {}).get("versionFiles")
             if files is None:
                 files = ["package.json", "src-tauri/tauri.conf.json"]
-            previous = Path.cwd()
-            try:
-                os.chdir(config_file.parent)
-                check(version, files)
-            finally:
-                os.chdir(previous)
-    except (OSError, ValueError, TypeError) as e:
+            check(version, files, base_dir=config_file.parent)
+    except (OSError, ValueError, TypeError, ET.ParseError) as e:
         print("ERROR:", e); return 1
     print(f"Version sources agree: {version} ({len(files)} declared source(s))")
     return 0
@@ -244,7 +239,7 @@ def main():
         if a.cmd=="validate-config": return config(a.config)
         if a.cmd=="validate-readme": return readme(a.readme)
         if a.cmd=="validate-release": return release(a.notes,a.version,a.config,a.manifest)
-        if a.cmd=="validate-version": return version_check(a.version,a.config)
+        if a.cmd=="validate-version": return version_check(a.version, config_path=a.config)
         if a.cmd=="validate-changelog": return changelog_check(a.changelog,a.version,structure_only=a.structure_only)
         if a.cmd=="hash-artifacts": return hashes(a.artifacts)
         if a.cmd=="release-notes": return draft(a.config,a.changelog,a.version,a.output)

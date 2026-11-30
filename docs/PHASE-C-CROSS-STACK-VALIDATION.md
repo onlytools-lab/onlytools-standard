@@ -65,7 +65,7 @@ Required future validation:
 
 ## Standard integration prerequisites
 
-The current Standard schema/ODS work is still in Draft PRs. Do not copy it into product repositories until the Standard PR stack is reviewed and explicitly approved for that integration.
+The canonical JSON Schema and ODS foundation has already been merged into `main`. The remaining governance and asset-policy changes are still under PR review. Do not copy the Standard validator contract into product repositories until the relevant Standard changes have been reviewed and the user has explicitly approved that product integration.
 
 When authorized, a product integration must carry the complete validator contract together:
 - `scripts/ods.py`

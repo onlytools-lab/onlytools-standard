@@ -266,7 +266,7 @@ def main():
         if a.cmd=="validate-config": return config(a.config,a.schema)
         if a.cmd=="validate-readme": return readme(a.readme)
         if a.cmd=="validate-release": return release(a.notes,a.version,a.config,a.manifest)
-        if a.cmd=="validate-version": return version_check(a.version,a.config)
+        if a.cmd=="validate-version": return version_check(a.version, config_path=a.config)
         if a.cmd=="validate-changelog": return changelog_check(a.changelog,a.version,structure_only=a.structure_only)
         if a.cmd=="hash-artifacts": return hashes(a.artifacts)
         if a.cmd=="release-notes": return draft(a.config,a.changelog,a.version,a.output)

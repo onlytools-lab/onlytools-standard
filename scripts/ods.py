@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ONLYTOOLS Standard utilities; Python standard library only."""
-import argparse, datetime, hashlib, json, re, sys
+import argparse, datetime, hashlib, json, re, sys, os
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 SEMVER = re.compile(r"^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-(?:alpha|beta|rc)\.(0|[1-9]\d*))?$")
@@ -43,7 +44,7 @@ def readme(path):
     print("README structure OK; factual accuracy still requires review.")
     return 0
 
-def release(notes,version,config_path="onlytools.config.json"):
+def release(notes,version,config_path="onlytools.config.json",manifest_path=None):
     errors=[]
     if not SEMVER.fullmatch(version): errors.append("invalid SemVer version")
     c=read_json(config_path); product=c.get("product",{}).get("name","")
@@ -59,32 +60,71 @@ def release(notes,version,config_path="onlytools.config.json"):
         first = body.split("\n",1)[0].strip()
         expected = f"# {product} v{version}"
         if first != expected: errors.append(f"title must be '{expected}' (actual: '{first}')")
-        # Downloads 中的资产名必须带当前版本（防复制旧版资产清单）
+        # Asset identity is declared by the release manifest, never inferred from filenames.
         m = re.search(r"(?ms)^## Downloads\s*(.*?)(?=^## |\Z)", body)
-        if m:
-            assets = re.findall(r"`([^`]+\.(?:exe|msi|html|txt))`", m.group(1))
-            if not assets: errors.append("Downloads section lists no assets")
-            for a in assets:
-                if a == "SHA256SUMS.txt": continue
-                if f"v{version}" not in a: errors.append(f"asset name '{a}' does not contain v{version}")
-                if not a.startswith(f"{product}-"): errors.append(f"asset name '{a}' not in {{product}}-… standard form")
+        listed = set(re.findall(r"\x60([^\x60]+)\x60", m.group(1))) if m else set()
+        listed = {name for name in listed if re.search(r"\.(?:exe|msi|msix|zip|7z|html|txt|json)$", name, re.I)}
+        if not listed: errors.append("Downloads section lists no assets")
+        # A product opts into strict asset-policy enforcement only through its
+        # structured config. Legacy string-only configs remain compatible but
+        # must never be reported as policy-compliant.
+        policy = c.get("release", {}).get("assetNamingPolicy")
+        if policy is not None:
+            errors.append("assetNamingPolicy is configured but strict filename/type/cardinality validation is not implemented by validate-release; release is blocked until the dedicated asset validator is available")
+        if manifest_path:
+            try:
+                manifest = read_json(manifest_path)
+                if manifest.get("version") != version: errors.append("manifest version mismatch")
+                entries = manifest.get("assets")
+                if not isinstance(entries, list) or not entries: errors.append("manifest assets must be nonempty")
+                else:
+                    names = [item.get("name") for item in entries if isinstance(item, dict)]
+                    if len(names) != len(entries) or any(not isinstance(n, str) or not n or Path(n).name != n for n in names):
+                        errors.append("manifest contains invalid asset names")
+                    elif len(set(names)) != len(names):
+                        errors.append("manifest contains duplicate asset names")
+                    elif set(names) != listed:
+                        errors.append("Downloads asset set does not exactly match manifest")
+                    for item in entries:
+                        if not isinstance(item, dict): continue
+                        if type(item.get("size")) is not int or item["size"] <= 0: errors.append(f"invalid asset size: {item.get('name')}")
+                        digest = item.get("sha256")
+                        if not isinstance(digest, str) or not re.fullmatch(r"[a-f0-9]{64}", digest): errors.append(f"invalid asset SHA-256: {item.get('name')}")
+            except (OSError, ValueError, TypeError) as e:
+                errors.append(f"cannot validate release manifest: {e}")
     if errors:
         print("\n".join("ERROR: "+e for e in errors)); return 1
-    print(f"Release Notes structure OK for v{version}")
+    print(f"Release Notes structure OK for v{version}" + (" (LEGACY_MODE; not asset-policy compliant)" if c.get("release", {}).get("assetNamingPolicy") is None else ""))
     return 0
 
-def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.conf.json"):
-    """三方版本一致性：传入版本 ↔ package.json ↔ tauri.conf.json"""
-    errors=[]
-    if not SEMVER.fullmatch(version): errors.append("invalid SemVer version")
-    pkg=read_json(pkg_path)
-    if pkg.get("version")!=version: errors.append(f"package.json version {pkg.get('version')} != {version}")
-    tauri=read_json(tauri_path)
-    tv=tauri.get("version") or tauri.get("package",{}).get("version")
-    if tv!=version: errors.append(f"tauri.conf.json version {tv} != {version}")
-    if errors:
-        print("\n".join("ERROR: "+e for e in errors)); return 1
-    print(f"Version consistency OK: {version} (tag/package.json/tauri.conf.json)")
+def version_check(version, pkg_path="package.json", tauri_path="src-tauri/tauri.conf.json", *, config_path=None):
+    """Check version sources.
+
+    Backward compatibility: the original pkg_path/tauri_path positional and
+    keyword API remains supported. New integrations pass config_path=... to
+    use build.versionFiles from onlytools.config.json.
+    """
+    if not SEMVER.fullmatch(version):
+        print("ERROR: invalid SemVer version"); return 1
+    try:
+        try:
+            from .check_product_version import check
+        except ImportError:
+            from check_product_version import check
+        if config_path is None:
+            # Preserve the original two-path API, including pkg_path=/tauri_path= keywords.
+            files = [pkg_path, tauri_path]
+            check(version, files, base_dir=None, allow_absolute=True)
+        else:
+            config_file = Path(config_path).resolve()
+            cfg = read_json(config_file)
+            files = cfg.get("build", {}).get("versionFiles")
+            if files is None:
+                files = ["package.json", "src-tauri/tauri.conf.json"]
+            check(version, files, base_dir=config_file.parent)
+    except (OSError, ValueError, TypeError, ET.ParseError) as e:
+        print("ERROR:", e); return 1
+    print(f"Version sources agree: {version} ({len(files)} declared source(s))")
     return 0
 
 DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
@@ -189,8 +229,8 @@ def main():
     p=argparse.ArgumentParser(prog="ods"); s=p.add_subparsers(dest="cmd",required=True)
     x=s.add_parser("validate-config"); x.add_argument("--config",required=True)
     x=s.add_parser("validate-readme"); x.add_argument("--readme",default="README.md")
-    x=s.add_parser("validate-release"); x.add_argument("--notes",required=True); x.add_argument("--version",required=True)
-    x=s.add_parser("validate-version"); x.add_argument("--version",required=True)
+    x=s.add_parser("validate-release"); x.add_argument("--notes",required=True); x.add_argument("--version",required=True); x.add_argument("--manifest",default=None); x.add_argument("--config",default="onlytools.config.json")
+    x=s.add_parser("validate-version"); x.add_argument("--version",required=True); x.add_argument("--config",default="onlytools.config.json")
     x=s.add_parser("validate-changelog"); x.add_argument("--changelog",default="CHANGELOG.md"); x.add_argument("--version",default=""); x.add_argument("--structure-only",action="store_true")
     x=s.add_parser("hash-artifacts"); x.add_argument("artifacts",nargs="+")
     x=s.add_parser("release-notes"); x.add_argument("--config",default="onlytools.config.json"); x.add_argument("--changelog",default="CHANGELOG.md"); x.add_argument("--version",required=True); x.add_argument("--output",default="RELEASE_NOTES.md")
@@ -198,8 +238,8 @@ def main():
     try:
         if a.cmd=="validate-config": return config(a.config)
         if a.cmd=="validate-readme": return readme(a.readme)
-        if a.cmd=="validate-release": return release(a.notes,a.version)
-        if a.cmd=="validate-version": return version_check(a.version)
+        if a.cmd=="validate-release": return release(a.notes,a.version,a.config,a.manifest)
+        if a.cmd=="validate-version": return version_check(a.version, config_path=a.config)
         if a.cmd=="validate-changelog": return changelog_check(a.changelog,a.version,structure_only=a.structure_only)
         if a.cmd=="hash-artifacts": return hashes(a.artifacts)
         if a.cmd=="release-notes": return draft(a.config,a.changelog,a.version,a.output)

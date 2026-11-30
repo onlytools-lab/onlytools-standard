@@ -204,7 +204,10 @@ def validate_assets(version, tag, manifest_path, assets_dir, config_path="onlyto
         print(f"ERROR: cannot enumerate assets directory: {exc}")
         return 1
 
-    manifest_file = Path(manifest_path)
+    manifest_input = Path(manifest_path)
+    if manifest_input.is_symlink():
+        errors.append("manifest path must not be a symbolic link")
+    manifest_file = manifest_input
     try:
         manifest_file = manifest_file.resolve(strict=True)
     except OSError as exc:

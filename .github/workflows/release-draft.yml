@@ -6,16 +6,21 @@ on:
         description: 'Version without v prefix, e.g. 1.2.3'
         required: true
         type: string
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 jobs:
   draft:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: '3.x'
+          python-version: '3.12'
       - run: |
           python scripts/ods.py release-notes --config onlytools.config.json --changelog CHANGELOG.md --version "${{ inputs.version }}" --output RELEASE_NOTES.md
       - uses: actions/upload-artifact@v4

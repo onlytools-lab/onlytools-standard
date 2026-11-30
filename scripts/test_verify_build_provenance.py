@@ -115,6 +115,10 @@ class BuildProvenanceTests(unittest.TestCase):
         self.run["head_branch"] = "v1.0.0"
         self.assertTrue(self.verify())
 
+    def test_branch_metadata_with_whitespace_rejected(self):
+        self.run["head_branch"] = "main branch"
+        self.assertTrue(self.verify())
+
     def test_missing_inputs_fail_closed(self):
         self.assertTrue(verify_build_provenance(None, self.manifest, self.run, self.artifact))
 

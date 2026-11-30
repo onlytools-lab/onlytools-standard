@@ -176,6 +176,21 @@ class T(unittest.TestCase):
         del cfg["release"]["assetNamingPolicy"]["architecture"]
         self.assertEqual(self.validate_config_object(cfg, "missing-policy-field.json"), 1)
 
+    def test_asset_naming_policy_requires_explicit_payload_optionality(self):
+        cfg = self.asset_policy_config()
+        del cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]["required"]
+        self.assertEqual(self.validate_config_object(cfg, "missing-setup-required.json"), 1)
+
+    def test_asset_naming_policy_requires_control_assets_when_payload_exists(self):
+        cfg = self.asset_policy_config()
+        del cfg["release"]["assetNamingPolicy"]["allowedTypes"]["manifest"]["requiredWhenPayloadExists"]
+        self.assertEqual(self.validate_config_object(cfg, "missing-manifest-requiredness.json"), 1)
+
+    def test_asset_naming_policy_control_asset_requirement_cannot_be_disabled(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["checksums"]["requiredWhenPayloadExists"] = False
+        self.assertEqual(self.validate_config_object(cfg, "disabled-checksums-requiredness.json"), 1)
+
     def test_asset_naming_policy_rejects_unknown_policy_keys(self):
         cfg = self.asset_policy_config()
         cfg["release"]["assetNamingPolicy"]["allowAnything"] = True

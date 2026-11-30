@@ -147,6 +147,23 @@ class T(unittest.TestCase):
     def test_asset_naming_policy_schema_accepts_valid_additive_contract(self):
         self.assertEqual(self.validate_config_object(self.asset_policy_config(), "valid-policy.json"), 0)
 
+    def test_asset_naming_policy_schema_accepts_explicit_dual_installer_set(self):
+        cfg = self.asset_policy_config()
+        setup = cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]
+        setup["allowedExtensionSets"] = [["msi", "exe"]]
+        setup["maxCount"] = 2
+        self.assertEqual(self.validate_config_object(cfg, "dual-installer-policy.json"), 0)
+
+    def test_asset_naming_policy_schema_rejects_max_count_two_without_dual_installer_set(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]["maxCount"] = 2
+        self.assertEqual(self.validate_config_object(cfg, "setup-max-count-without-dual-set.json"), 1)
+
+    def test_asset_naming_policy_schema_rejects_dual_installer_set_without_max_count_two(self):
+        cfg = self.asset_policy_config()
+        cfg["release"]["assetNamingPolicy"]["allowedTypes"]["setup"]["allowedExtensionSets"] = [["msi", "exe"]]
+        self.assertEqual(self.validate_config_object(cfg, "dual-set-without-max-count.json"), 1)
+
     def test_asset_naming_policy_keeps_legacy_string_asset_naming(self):
         cfg = self.asset_policy_config()
         self.assertIsInstance(cfg["release"]["assetNaming"], str)

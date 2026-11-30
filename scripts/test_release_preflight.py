@@ -80,6 +80,96 @@ class PreflightTests(unittest.TestCase):
         (self.root / "dist" / "CutPic-Setup-x64.msi").unlink()
         self.assertTrue(any("missing local asset" in e for e in self.run_check()))
 
+    def enable_asset_policy_fixture(self):
+        self.config["release"]["assetNamingPolicy"] = {
+            "policyVersion": 1,
+            "versionRequired": True,
+            "platform": "windows",
+            "architecture": "x64",
+            "allowPrerelease": False,
+            "allowedTypes": {
+                "setup": {
+                    "extensions": ["msi", "exe"],
+                    "allowedExtensionSets": [["msi"], ["exe"]],
+                    "maxCount": 1,
+                    "required": True
+                },
+                "checksums": {
+                    "extensions": ["txt"],
+                    "allowedExtensionSets": [["txt"]],
+                    "maxCount": 1,
+                    "requiredWhenPayloadExists": True
+                },
+                "manifest": {
+                    "extensions": ["json"],
+                    "allowedExtensionSets": [["json"]],
+                    "maxCount": 1,
+                    "requiredWhenPayloadExists": True
+                }
+            }
+        }
+        for item in (self.root / "dist").iterdir():
+            if item.is_file():
+                item.unlink()
+        payload_name = "onlycut-setup-v1.0.1-windows-x64.msi"
+        payload_path = self.root / "dist" / payload_name
+        payload_path.write_bytes(self.payload)
+        digest = hashlib.sha256(self.payload).hexdigest()
+        checksums_name = "onlycut-checksums-v1.0.1-windows-x64.txt"
+        manifest_name = "onlycut-manifest-v1.0.1-windows-x64.json"
+        (self.root / "dist" / checksums_name).write_text(
+            f"{digest}  {payload_name}\n", encoding="utf-8"
+        )
+        manifest = {
+            "schemaVersion": 1,
+            "version": VERSION,
+            "checksums": checksums_name,
+            "assets": [{
+                "name": payload_name,
+                "size": len(self.payload),
+                "sha256": digest
+            }]
+        }
+        (self.root / "dist" / manifest_name).write_text(json.dumps(manifest), encoding="utf-8")
+        self.notes = (
+            "# OnlyCut v1.0.1\n\n## Highlights\nApproved fixture\n\n"
+            "## Compatibility\nWindows x64\n\n## Downloads\n"
+            f"\x60{payload_name}\x60\n\x60{checksums_name}\x60\n\x60{manifest_name}\x60\n\n"
+            "## Verification\nTest fixture\n"
+        )
+        self.save()
+        return "dist/" + manifest_name
+
+    def run_adopted_check(self, manifest_path=None):
+        manifest_path = manifest_path or self.enable_asset_policy_fixture()
+        self.save()
+        return inspect(
+            "onlytools.config.json", "RELEASE-NOTES-v1.0.1.md",
+            manifest_path, VERSION, self.root
+        )
+
+    def test_adopted_asset_policy_preflight_passes_canonical_asset_set(self):
+        self.assertEqual([], self.run_adopted_check())
+
+    def test_adopted_asset_policy_preflight_rejects_legacy_filename(self):
+        manifest_path = self.enable_asset_policy_fixture()
+        payload = self.root / "dist" / "onlycut-setup-v1.0.1-windows-x64.msi"
+        legacy = self.root / "dist" / "CutPic-Setup-x64.msi"
+        payload.rename(legacy)
+        self.assertTrue(any("strict Release asset-set" in e or "asset" in e for e in self.run_adopted_check(manifest_path)))
+
+    def test_adopted_asset_policy_preflight_rejects_extra_dist_asset(self):
+        self.enable_asset_policy_fixture()
+        (self.root / "dist" / "unexpected.zip").write_bytes(b"extra")
+        self.assertTrue(any("strict Release asset-set" in e or "Downloads asset set" in e for e in self.run_adopted_check("dist/onlycut-manifest-v1.0.1-windows-x64.json")))
+
+    def test_adopted_asset_policy_preflight_rejects_missing_manifest_path(self):
+        self.enable_asset_policy_fixture()
+        self.assertTrue(any("Manifest" in e or "manifest" in e for e in inspect(
+            "onlytools.config.json", "RELEASE-NOTES-v1.0.1.md",
+            "release-manifest.json", VERSION, self.root
+        )))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -28,7 +28,7 @@ jobs:
         run: python -m pip install -r requirements-validation.txt
       - name: 配置 / README / 版本一致性 / CHANGELOG
         env:
-          VER: \${{ inputs.version }}
+          VER: ${{ inputs.version }}
         run: |
           python scripts/ods.py validate-config --config onlytools.config.json
           python scripts/ods.py validate-readme --readme README.md
@@ -36,15 +36,15 @@ jobs:
           python scripts/ods.py validate-changelog --version "$VER"
       - name: Release Notes 与资产门禁（只读）
         env:
-          VER: \${{ inputs.version }}
+          VER: ${{ inputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          NOTES="RELEASE-NOTES-v\${VER}.md"
+          NOTES="RELEASE-NOTES-v${VER}.md"
           test -f "$NOTES" || { echo "::error::缺少发布说明 $NOTES"; exit 1; }
           if python -c 'import json,sys; c=json.load(open("onlytools.config.json", encoding="utf-8")); sys.exit(0 if c.get("release",{}).get("assetNamingPolicy") is not None else 1)'; then
             SLUG="$(python -c 'import json; print(json.load(open("onlytools.config.json", encoding="utf-8"))["product"]["slug"])')"
-            MANIFEST="dist/\${SLUG}-manifest-v\${VER}-windows-x64.json"
+            MANIFEST="dist/${SLUG}-manifest-v${VER}-windows-x64.json"
             python scripts/ods.py validate-release --notes "$NOTES" --version "$VER" --tag "v$VER" --assets-dir dist --manifest "$MANIFEST"
           else
             python scripts/ods.py validate-release --notes "$NOTES" --version "$VER"

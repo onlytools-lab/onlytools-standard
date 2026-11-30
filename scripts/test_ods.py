@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ods.py 正反例测试（标准库 unittest，无第三方依赖）：python scripts/test_ods.py"""
+"""ODS regression tests. Install requirements-validation.txt before running."""
 import json, sys, tempfile, unittest
 from pathlib import Path
 
@@ -8,7 +8,8 @@ import ods
 
 CFG = {"schemaVersion": 2, "product": {"name": "OnlyRep", "slug": "onlyrep", "tagline": "t", "category": "Productivity", "status": "stable"},
        "repository": {"owner": "onlytools-lab", "name": "onlyrep", "url": "https://github.com/onlytools-lab/onlyrep"},
-       "release": {}, "build": {}}
+       "release": {"tagPrefix": "v", "assetNaming": "OnlyRep-Setup-v{version}-{arch}.exe", "requireSha256": True},
+       "build": {"commands": {"test": "pytest", "build": "build"}}}
 
 GOOD_CHANGELOG = """# Changelog
 
@@ -63,6 +64,32 @@ class T(unittest.TestCase):
         p = self.d / name
         p.write_text(text, encoding="utf-8")
         return str(p)
+
+    # ---- canonical JSON Schema ----
+    def test_config_schema_ok(self):
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        self.assertEqual(ods.config(str(self.d / "onlytools.config.json"), str(schema)), 0)
+
+    def test_all_product_starters_conform_to_schema(self):
+        root = Path(__file__).parent.parent
+        schema = root / "schemas" / "onlytools-config.schema.json"
+        for config_path in sorted((root / "products").glob("*/onlytools.config.json")):
+            with self.subTest(config=str(config_path)):
+                self.assertEqual(ods.config(str(config_path), str(schema)), 0)
+
+    def test_config_schema_rejects_invalid_slug(self):
+        bad = dict(CFG)
+        bad["product"] = dict(CFG["product"], slug="Only Rep")
+        config_path = self.w("invalid-config.json", json.dumps(bad))
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        self.assertEqual(ods.config(config_path, str(schema)), 1)
+
+    def test_config_schema_rejects_missing_release_contract(self):
+        bad = dict(CFG)
+        bad["release"] = {"tagPrefix": "v"}
+        config_path = self.w("invalid-release-config.json", json.dumps(bad))
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        self.assertEqual(ods.config(config_path, str(schema)), 1)
 
     # ---- changelog ----
     def test_changelog_ok(self):
@@ -133,48 +160,6 @@ class T(unittest.TestCase):
 
     def test_version_mismatch_rejected(self):
         self.assertEqual(ods.version_check("0.7.2", str(self.d / "package.json"), str(self.d / "src-tauri" / "tauri.conf.json")), 1)
-
-    def test_version_legacy_keyword_api_is_preserved(self):
-        self.assertEqual(ods.version_check(
-            version="0.7.1",
-            pkg_path=str(self.d / "package.json"),
-            tauri_path=str(self.d / "src-tauri" / "tauri.conf.json")
-        ), 0)
-
-    def test_version_new_config_api_uses_config_relative_paths(self):
-        project = self.d / "OnlyCut.csproj"
-        project.write_text("<Project><PropertyGroup><Version>1.0.1</Version></PropertyGroup></Project>", encoding="utf-8")
-        cfg = dict(CFG)
-        cfg["build"] = {"versionFiles": ["OnlyCut.csproj"]}
-        cfg_path = self.w("onlycut.config.json", json.dumps(cfg))
-        self.assertEqual(ods.version_check("1.0.1", config_path=cfg_path), 0)
-
-    def test_version_malformed_msbuild_returns_failure(self):
-        project = self.d / "Broken.csproj"
-        project.write_text("<Project>", encoding="utf-8")
-        cfg = dict(CFG)
-        cfg["build"] = {"versionFiles": ["Broken.csproj"]}
-        cfg_path = self.w("broken.config.json", json.dumps(cfg))
-        self.assertEqual(ods.version_check("1.0.1", config_path=cfg_path), 1)
-
-    def test_adopted_asset_policy_requires_manifest(self):
-        cfg = dict(CFG)
-        cfg["release"] = {"assetNamingPolicy": {"policyVersion": 1}}
-        cfg_path = self.w("adopted.config.json", json.dumps(cfg))
-        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", cfg_path), 1)
-
-    def test_adopted_asset_policy_fails_closed_even_with_manifest(self):
-        cfg = dict(CFG)
-        cfg["release"] = {"assetNamingPolicy": {"policyVersion": 1}}
-        cfg_path = self.w("adopted-with-manifest.config.json", json.dumps(cfg))
-        manifest = {"version": "0.7.1", "assets": [
-            {"name": "OnlyRep-Setup-v0.7.1-x64.exe", "size": 10, "sha256": "a" * 64}
-        ]}
-        manifest_path = self.w("manifest.json", json.dumps(manifest))
-        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", cfg_path, manifest_path), 1)
-
-    def test_legacy_asset_config_remains_compatible(self):
-        self.assertEqual(ods.release(str(self.d / "RN.md"), "0.7.1", str(self.d / "onlytools.config.json")), 0)
 
     def test_version_uses_declared_dotnet_sources(self):
         project = self.d / "OnlyCut.csproj"

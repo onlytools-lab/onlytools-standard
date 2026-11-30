@@ -27,7 +27,9 @@ Standard 为这些工作提供统一的规范、模板、产品配置和自动�
 | `AGENTS.md` | 跨 AI 编程助手的核心工作规范 |
 | `CLAUDE.md`、`GEMINI.md`、`CODEX.md` | 不同 AI 工具的适配入口 |
 | `.github/copilot-instructions.md` | GitHub Copilot 指令入口 |
-| `skills/onlytools-product-engineering/` | 可复用的产品工程 Skill |
+| `skills/onlytools-product-engineering/` | 可复用的产品工程 Skill（含跨技术栈验证、证据分级与发布授权边界） |
+| `templates/AI-HANDOFF.template.md` | AI 之间交接任务与验证证据的统一模板 |
+| `docs/PHASE-C-CROSS-STACK-VALIDATION.md` | OnlyRep/Tauri 与 OnlyCut/.NET/WPF 的实测前置基线与验收清单 |
 | `products/` | 五个产品的配置起始模板 |
 | `schemas/` | 产品配置 JSON Schema |
 | `templates/` | README、CHANGELOG、Release Notes 和配置模板 |
@@ -146,7 +148,15 @@ python scripts/ods.py hash-artifacts dist/*
 
 先在分支或 Pull Request 上验证工作流，再将规则设为强制要求。
 
-## 5. README、CHANGELOG 和 Release 规范
+## 5. AI 协作与跨技术栈工程治理
+
+`AGENTS.md` 是唯一权威工程指令；Codex、Claude、Gemini 和 Copilot 入口统一指向该文件、产品配置和 `skills/onlytools-product-engineering/SKILL.md`。Skill 定义上下文发现、变更执行、文档真实性、Tauri 与 .NET/WPF/WiX 验证、发布准备及授权边界。`scripts/test_ai_instruction_contract.py` 在 CI 中检查这些入口没有漂移。
+
+跨 AI 交接使用 `templates/AI-HANDOFF.template.md`，必须记录仓库、分支、提交 SHA、实际命令、PASS/FAIL/NOT RUN、未测试项和下一步授权。禁止把未执行的 Windows 测试描述为通过。
+
+跨技术栈基线见 `docs/PHASE-C-CROSS-STACK-VALIDATION.md`。它记录 OnlyRep 的 Tauri 路径和 OnlyCut 的 .NET/WPF/WiX 路径，以及后续集成验收要求；源代码检查不等于实际构建或 Windows 验收。
+
+## 6. README、CHANGELOG 和 Release 规范
 
 ### README
 
@@ -185,7 +195,7 @@ python scripts/ods.py hash-artifacts dist/*
 - SHA-256 必须从最终发布文件实际计算；
 - 不要为了品牌统一而重写历史 Tag 或替换历史 Release 附件。
 
-## 6. Windows 软件发布特别要求
+## 7. Windows 软件发布特别要求
 
 每个产品必须根据实际情况核实：
 
@@ -198,7 +208,7 @@ python scripts/ods.py hash-artifacts dist/*
 
 软件改名时，不得未经测试就删除旧配置目录、覆盖用户数据或改变数据格式。
 
-## 7. AI 使用规则与发布授权
+## 8. AI 使用规则与发布授权
 
 AI 可以协助编写代码、更新文档、运行测试、构建安装包和准备 Release Notes。
 
@@ -213,7 +223,7 @@ AI 可以协助编写代码、更新文档、运行测试、构建安装包和�
 
 正式发布前必须由项目负责人明确批准。
 
-## 8. 推荐实施顺序
+## 9. 推荐实施顺序
 
 1. 先在 OnlyRep 接入 Standard；
 2. 验证配置、README、CHANGELOG 和 Release 流程；
@@ -221,7 +231,7 @@ AI 可以协助编写代码、更新文档、运行测试、构建安装包和�
 4. 再接入 OnlyPing、OnlyShell、OnlyPort 和 OnlyCut；
 5. 最后将验证工作流设为分支保护的必需检查。
 
-## 9. 重要说明与能力边界
+## 10. 重要说明与能力边界
 
 - 不同 AI 工具对指令文件和 Skill 的支持方式不同。仅添加文件不能保证每个 AI 都自动读取或严格遵守。
 - GitHub Actions 只能检查可机械验证的内容，例如文件、字段、版本格式、占位符和哈希。
@@ -229,7 +239,7 @@ AI 可以协助编写代码、更新文档、运行测试、构建安装包和�
 - GitHub Actions 权限、Secrets、分支保护和发布环境需要在 GitHub 设置中单独配置。
 - 产品配置目录中的起始文件含有 `TODO`，必须核实后才能用于正式发布。
 
-## 10. 相关链接
+## 11. 相关链接
 
 - [ONLYTOOLS LAB 组织](https://github.com/onlytools-lab)
 - [OnlyRep](https://github.com/onlytools-lab/onlyrep)

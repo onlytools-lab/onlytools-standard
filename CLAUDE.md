@@ -1,1 +1,3 @@
-Read `AGENTS.md` and `onlytools.config.json` first. They are the canonical ONLYTOOLS requirements. Load the `onlytools-product-engineering` Skill when available. Do not maintain conflicting rules here.\n
+# Claude Code — ONLYTOOLS entry point
+
+Before acting, read the repository-root `AGENTS.md`, `onlytools.config.json`, and `skills/onlytools-product-engineering/SKILL.md`. `AGENTS.md` is authoritative; the Skill provides the operational workflow. Inspect actual source and scripts, preserve existing product workflows, and report PASS / FAIL / NOT TESTED separately. Never publish, push a release tag, merge, or deploy without explicit user authorization.

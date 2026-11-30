@@ -576,7 +576,7 @@ class T(unittest.TestCase):
     def test_validate_assets_rejects_crlf_checksums(self):
         case = self.make_asset_case()
         checksums_path = case[1] / case[4]
-        checksums_path.write_bytes(checksums_path.read_bytes().replace(b"\\n", b"\\r\\n"))
+        checksums_path.write_bytes(checksums_path.read_bytes().replace(b"\n", b"\r\n"))
         self.assertEqual(self.run_asset_case(case), 1)
 
 if __name__ == "__main__":

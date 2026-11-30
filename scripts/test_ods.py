@@ -182,7 +182,7 @@ class T(unittest.TestCase):
         cfg = dict(CFG)
         cfg["build"] = {"versionFiles": ["OnlyCut.csproj"]}
         cfg_path = self.w("onlycut.config.json", json.dumps(cfg))
-        self.assertEqual(ods.version_check("1.0.1", cfg_path), 0)
+        self.assertEqual(ods.version_check("1.0.1", config_path=cfg_path), 0)
 
 
 if __name__ == "__main__":

@@ -14,7 +14,7 @@ def verify_build_provenance(policy, manifest, workflow_run, artifact):
     if not all(isinstance(x, dict) for x in (policy, manifest, workflow_run, artifact)):
         return ["all provenance inputs must be objects"]
 
-    required_policy = ("repository", "workflow_id", "workflow_path", "allowed_events")
+    required_policy = ("repository", "workflow_id", "workflow_path", "allowed_events", "allowed_refs")
     if any(k not in policy for k in required_policy):
         return ["incomplete provenance policy"]
     repo = policy["repository"]
@@ -48,8 +48,8 @@ def verify_build_provenance(policy, manifest, workflow_run, artifact):
         errors.append("workflow run is not successfully completed")
     if workflow_run.get("event") not in policy.get("allowed_events", []):
         errors.append("workflow event is not allowed")
-    if workflow_run.get("head_branch") != manifest.get("buildRef"):
-        errors.append("workflow ref mismatch")
+    if workflow_run.get("head_branch") != manifest.get("buildRef") or manifest.get("buildRef") not in policy.get("allowed_refs", []):
+        errors.append("workflow ref mismatch or ref is not allowed by policy")
 
     if str(artifact.get("id")) != str(artifact_id):
         errors.append("artifact ID mismatch")

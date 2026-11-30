@@ -97,7 +97,7 @@ def release(notes,version,config_path="onlytools.config.json",manifest_path=None
         # must never be reported as policy-compliant.
         policy = c.get("release", {}).get("assetNamingPolicy")
         if policy is not None:
-            errors.append("assetNamingPolicy is configured but strict filename/type/cardinality validation is not implemented by validate-release; release is blocked until the dedicated asset validator is available")
+            errors.append("assetNamingPolicy is adopted; validate-release cannot inspect the local asset directory or bytes. Run validate-assets before release; A3 will wire the strict validator into the formal release gate")
         if manifest_path:
             try:
                 manifest = read_json(manifest_path)

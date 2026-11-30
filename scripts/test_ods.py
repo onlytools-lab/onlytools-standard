@@ -8,7 +8,8 @@ import ods
 
 CFG = {"schemaVersion": 2, "product": {"name": "OnlyRep", "slug": "onlyrep", "tagline": "t", "category": "Productivity", "status": "stable"},
        "repository": {"owner": "onlytools-lab", "name": "onlyrep", "url": "https://github.com/onlytools-lab/onlyrep"},
-       "release": {}, "build": {}}
+       "release": {"tagPrefix": "v", "assetNaming": "OnlyRep-Setup-v{version}-{arch}.exe", "requireSha256": True},
+       "build": {"commands": {"test": "pytest", "build": "build"}}}
 
 GOOD_CHANGELOG = """# Changelog
 
@@ -63,6 +64,32 @@ class T(unittest.TestCase):
         p = self.d / name
         p.write_text(text, encoding="utf-8")
         return str(p)
+
+    # ---- canonical JSON Schema ----
+    def test_config_schema_ok(self):
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        self.assertEqual(ods.config(str(self.d / "onlytools.config.json"), str(schema)), 0)
+
+    def test_all_product_starters_conform_to_schema(self):
+        root = Path(__file__).parent.parent
+        schema = root / "schemas" / "onlytools-config.schema.json"
+        for config_path in sorted((root / "products").glob("*/onlytools.config.json")):
+            with self.subTest(config=str(config_path)):
+                self.assertEqual(ods.config(str(config_path), str(schema)), 0)
+
+    def test_config_schema_rejects_invalid_slug(self):
+        bad = dict(CFG)
+        bad["product"] = dict(CFG["product"], slug="Only Rep")
+        config_path = self.w("invalid-config.json", json.dumps(bad))
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        self.assertEqual(ods.config(config_path, str(schema)), 1)
+
+    def test_config_schema_rejects_missing_release_contract(self):
+        bad = dict(CFG)
+        bad["release"] = {"tagPrefix": "v"}
+        config_path = self.w("invalid-release-config.json", json.dumps(bad))
+        schema = Path(__file__).parent.parent / "schemas" / "onlytools-config.schema.json"
+        self.assertEqual(ods.config(config_path, str(schema)), 1)
 
     # ---- changelog ----
     def test_changelog_ok(self):

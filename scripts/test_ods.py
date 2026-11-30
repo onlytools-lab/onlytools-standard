@@ -134,6 +134,14 @@ class T(unittest.TestCase):
     def test_version_mismatch_rejected(self):
         self.assertEqual(ods.version_check("0.7.2", str(self.d / "package.json"), str(self.d / "src-tauri" / "tauri.conf.json")), 1)
 
+    def test_version_uses_declared_dotnet_sources(self):
+        project = self.d / "OnlyCut.csproj"
+        project.write_text("<Project><PropertyGroup><Version>1.0.1</Version></PropertyGroup></Project>", encoding="utf-8")
+        cfg = dict(CFG)
+        cfg["build"] = {"versionFiles": ["OnlyCut.csproj"]}
+        cfg_path = self.w("onlycut.config.json", json.dumps(cfg))
+        self.assertEqual(ods.version_check("1.0.1", cfg_path), 0)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

@@ -2,7 +2,14 @@
 
 ## [Unreleased]
 
+### Added
+- Phase C operational engineering Skill with explicit Tauri and .NET/WPF/WiX validation paths, evidence classification, AI handoff requirements, and release authorization boundaries.
+- AI handoff template and cross-stack validation baseline for OnlyRep and OnlyCut.
+- CI regression test that checks Claude, Gemini, Codex, and Copilot entry points remain aligned with canonical ONLYTOOLS instructions.
+
 ### Changed
+- Align CI Python runtime, concurrency cancellation, and job time limits across validation workflows.
+- Expand CI path filters so changes to AI instructions and the engineering Skill trigger validation.
 - `schemas/onlytools-config.schema.json` is now the canonical ONLYTOOLS product configuration contract (JSON Schema Draft 2020-12), covering the current five product starter configurations without rewriting product facts.
 - `scripts/ods.py validate-config` delegates structural validation to the canonical schema; the previous parallel hand-written field checks are removed.
 - ODS CI installs the declared validator dependency and validates all five product starter configurations against the same schema.

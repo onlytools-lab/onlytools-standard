@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""ods.py 正反例测试（标准库 unittest，无第三方依赖）：python scripts/test_ods.py"""
+"""ODS regression tests. Install requirements-validation.txt before running."""
 import json, sys, tempfile, unittest
 from pathlib import Path
 

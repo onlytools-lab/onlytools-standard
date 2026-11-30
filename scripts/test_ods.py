@@ -354,8 +354,7 @@ class T(unittest.TestCase):
             policy["allowedTypes"]["setup"]["allowedExtensionSets"] = [["msi", "exe"]]
             policy["allowedTypes"]["setup"]["maxCount"] = 2
         config_path = self.w("asset-policy-case.json", json.dumps(cfg))
-        assets_dir = self.d / ("assets-" + version.replace(".", "-"))
-        assets_dir.mkdir()
+        assets_dir = Path(tempfile.mkdtemp(prefix="assets-", dir=str(self.d)))
         if payload_specs is None:
             payload_specs = [("setup", "exe", b"setup-payload")]
         entries = []
@@ -529,7 +528,8 @@ class T(unittest.TestCase):
 
     def test_validate_assets_rejects_legacy_config_without_opt_in(self):
         case = self.make_asset_case()
-        case[0] = self.w("legacy-config.json", json.dumps(CFG))
+        legacy_config = self.w("legacy-config.json", json.dumps(CFG))
+        case = (legacy_config, *case[1:])
         self.assertEqual(self.run_asset_case(case), 1)
 
     def test_validate_assets_rejects_empty_payload_set(self):
@@ -564,7 +564,8 @@ class T(unittest.TestCase):
         case = self.make_asset_case()
         cfg = self.asset_policy_config()
         del cfg["release"]["assetNamingPolicy"]["allowedTypes"]["manifest"]
-        case[0] = self.w("policy-without-manifest.json", json.dumps(cfg))
+        config_path = self.w("policy-without-manifest.json", json.dumps(cfg))
+        case = (config_path, *case[1:])
         self.assertEqual(self.run_asset_case(case), 1)
 
     def test_validate_assets_rejects_manifest_checksums_name_mismatch(self):

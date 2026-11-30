@@ -135,6 +135,346 @@
             "type": "string",
             "format": "uri"
           }
+        },
+        "assetNamingPolicy": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "policyVersion",
+            "versionRequired",
+            "platform",
+            "architecture",
+            "allowPrerelease",
+            "allowedTypes"
+          ],
+          "properties": {
+            "policyVersion": {
+              "const": 1
+            },
+            "versionRequired": {
+              "const": true
+            },
+            "platform": {
+              "const": "windows"
+            },
+            "architecture": {
+              "const": "x64"
+            },
+            "allowPrerelease": {
+              "type": "boolean"
+            },
+            "allowedTypes": {
+              "type": "object",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "setup": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "extensions",
+                    "allowedExtensionSets",
+                    "maxCount"
+                  ],
+                  "properties": {
+                    "extensions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "msi",
+                          "exe"
+                        ]
+                      }
+                    },
+                    "allowedExtensionSets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 2,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "msi",
+                            "exe"
+                          ]
+                        }
+                      }
+                    },
+                    "maxCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 2
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "requiredWhenPayloadExists": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "portable": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "extensions",
+                    "allowedExtensionSets",
+                    "maxCount"
+                  ],
+                  "properties": {
+                    "extensions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "zip",
+                          "7z"
+                        ]
+                      }
+                    },
+                    "allowedExtensionSets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "zip",
+                            "7z"
+                          ]
+                        }
+                      }
+                    },
+                    "maxCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "requiredWhenPayloadExists": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "symbols": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "extensions",
+                    "allowedExtensionSets",
+                    "maxCount"
+                  ],
+                  "properties": {
+                    "extensions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "zip"
+                        ]
+                      }
+                    },
+                    "allowedExtensionSets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "zip"
+                          ]
+                        }
+                      }
+                    },
+                    "maxCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "requiredWhenPayloadExists": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "checksums": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "extensions",
+                    "allowedExtensionSets",
+                    "maxCount"
+                  ],
+                  "properties": {
+                    "extensions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "txt"
+                        ]
+                      }
+                    },
+                    "allowedExtensionSets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "txt"
+                          ]
+                        }
+                      }
+                    },
+                    "maxCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "requiredWhenPayloadExists": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "manifest": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "extensions",
+                    "allowedExtensionSets",
+                    "maxCount"
+                  ],
+                  "properties": {
+                    "extensions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "json"
+                        ]
+                      }
+                    },
+                    "allowedExtensionSets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "json"
+                          ]
+                        }
+                      }
+                    },
+                    "maxCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "requiredWhenPayloadExists": {
+                      "type": "boolean"
+                    }
+                  }
+                },
+                "build-metadata": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "extensions",
+                    "allowedExtensionSets",
+                    "maxCount"
+                  ],
+                  "properties": {
+                    "extensions": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "json"
+                        ]
+                      }
+                    },
+                    "allowedExtensionSets": {
+                      "type": "array",
+                      "minItems": 1,
+                      "uniqueItems": true,
+                      "items": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 1,
+                        "uniqueItems": true,
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "json"
+                          ]
+                        }
+                      }
+                    },
+                    "maxCount": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 1
+                    },
+                    "required": {
+                      "type": "boolean"
+                    },
+                    "requiredWhenPayloadExists": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          }
         }
       }
     },

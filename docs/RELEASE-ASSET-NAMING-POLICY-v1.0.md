@@ -115,6 +115,41 @@ Rules:
 
 This establishes one authoritative payload-hash source while still verifying the exact bytes of all uploaded files.
 
+#### 3.2 Canonical Manifest and Checksums file format
+
+The v1.0 Manifest is UTF-8 JSON with exactly these top-level fields:
+
+```json
+{
+  "schemaVersion": 1,
+  "version": "1.0.2",
+  "checksums": "onlycut-checksums-v1.0.2-windows-x64.txt",
+  "assets": [
+    {
+      "name": "onlycut-setup-v1.0.2-windows-x64.msi",
+      "size": 52610127,
+      "sha256": "lowercase-64-character-hex-digest"
+    }
+  ]
+}
+```
+
+- `assets` lists payload assets only; it MUST NOT list the Manifest or Checksums control asset.
+- Every payload entry has exactly `name`, `size`, and `sha256`; unknown fields are rejected.
+- `schemaVersion` MUST be integer `1`; `version` MUST be the exact release SemVer.
+- `checksums` MUST be the exact canonical Checksums asset filename in the same Release asset directory.
+- The Checksums file is UTF-8 text. Each line is exactly `<lowercase-sha256><two ASCII spaces><payload-filename>\n`.
+- Lines MUST be sorted by payload filename in ascending ASCII/bytewise order, and the file MUST end with one LF. CRLF, tabs, extra whitespace, blank lines, comments, and additional entries are invalid.
+- The Checksums file is generated from Manifest payload entries. The Manifest remains authoritative; neither control asset contains the other's digest.
+
+The local deterministic validator is invoked as:
+
+```text
+python scripts/ods.py validate-assets --version 1.0.2 --tag v1.0.2 --manifest dist/onlycut-manifest-v1.0.2-windows-x64.json --assets-dir dist --config onlytools.config.json
+```
+
+The Manifest MUST be inside the supplied asset directory. The validator is read-only and hashes every asset; it does not rename, rebuild, sign, upload, tag, or publish.
+
 ## 4. Configuration and Schema compatibility contract
 
 ### 4.1 Existing configuration must remain valid during migration
